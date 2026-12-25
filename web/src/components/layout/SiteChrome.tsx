@@ -144,7 +144,7 @@ export function Navbar({ locale, dict }: NavbarProps) {
                       </span>
                     )}
                   </button>
-                  <div className="dropdown-menu dropdown-menu-end p-2" style={{ width: 300 }}>
+                  <div className="dropdown-menu dropdown-menu-end p-2" style={{ width: 300, maxWidth: '92vw' }}>
                     <div className="d-flex justify-content-between align-items-center px-2 pb-2 mb-1 border-bottom" style={{ borderColor: 'var(--mf-border)' }}>
                       <strong className="small">{dict.nav.notifications}</strong>
                       <Link href={`/${locale}/notifications`} className="small text-decoration-none">

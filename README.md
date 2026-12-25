@@ -44,6 +44,8 @@
 
 ### 1. Backend API (.NET 10)
 ```powershell
+Copy-Item src/ModForge.Host.Api/appsettings.example.json src/ModForge.Host.Api/appsettings.Development.json
+# İsteğe bağlı olarak appsettings.Development.json içindeki Seed parolalarını belirleyin
 dotnet build ModForge.slnx -c Debug
 dotnet test ModForge.slnx --no-build
 dotnet run --project src/ModForge.Host.Api --urls http://localhost:5080
@@ -68,9 +70,9 @@ Pop-Location
 
 ## Ekran Görüntüleri (`assets/`)
 
-- Masaüstü ve mobil görsel özetleri `assets/` klasöründe yer almaktadır:
-  - ![ModForge Masaüstü Görünüm](assets/desktop-preview.svg)
-  - ![ModForge Mobil Görünüm](assets/mobile-preview.svg)
+- Masaüstü (`1440×900`) ve mobil (`390×844`) gerçek uygulama ekran görüntüleri `assets/` klasöründedir:
+  - ![ModForge Masaüstü Görünüm](assets/desktop-screenshot.png)
+  - ![ModForge Mobil Görünüm](assets/mobile-screenshot.png)
 
 ---
 

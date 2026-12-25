@@ -23,6 +23,7 @@ web/.env.local
 .env
 *.pfx
 *.key
+src/ModForge.Host.Api/appsettings.Development.json
 
 # IDE
 .vs/
