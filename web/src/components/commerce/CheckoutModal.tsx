@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useAppAuth, useCart } from '@/components/providers/AppProviders';
-import { apiFetch, formatPrice } from '@/lib/api/apiClient';
+import { ApiError, apiFetch, formatPrice } from '@/lib/api/apiClient';
 import { API_ROUTES } from '@/lib/api/constants';
 import type { CartItem, CheckoutPayRequest, OrderDto, PromoValidationResponse } from '@/lib/api/contracts';
 import { detectCardBrand, formatCardNumber, passesLuhn, stripCardDigits, uuidv4 } from '@/lib/commerce';
@@ -50,6 +50,7 @@ export function CheckoutModal({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isAuthError, setIsAuthError] = useState(false);
   const [receipt, setReceipt] = useState<OrderDto | null>(null);
 
   const subtotalCents = useMemo(
@@ -63,6 +64,7 @@ export function CheckoutModal({
     setPromoCode(initialPromoCode);
     setPromoResult(null);
     setErrorMessage(null);
+    setIsAuthError(false);
     setReceipt(null);
   }, [isOpen, initialPromoCode]);
 
@@ -181,6 +183,7 @@ export function CheckoutModal({
       onPaymentSuccess?.();
       showToast(isEn ? 'Payment completed successfully!' : 'Ödeme başarıyla tamamlandı!', 'success');
     } catch (err) {
+      setIsAuthError(err instanceof ApiError && err.status === 401);
       setErrorMessage(err instanceof Error ? err.message : isEn ? 'Payment failed.' : 'Ödeme işlemi başarısız oldu.');
     } finally {
       setIsSubmitting(false);
@@ -370,8 +373,13 @@ export function CheckoutModal({
             </div>
 
             {errorMessage && (
-              <div className="alert alert-danger py-2 px-3 small mb-0" role="alert">
-                {errorMessage}
+              <div className="alert alert-danger py-2 px-3 small mb-0 d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+                <span>{errorMessage}</span>
+                {isAuthError && (
+                  <Link href={`/${locale}/auth/login`} className="btn btn-danger btn-sm py-0" onClick={onClose}>
+                    {isEn ? 'Sign In' : 'Tekrar Giriş Yap'}
+                  </Link>
+                )}
               </div>
             )}
 

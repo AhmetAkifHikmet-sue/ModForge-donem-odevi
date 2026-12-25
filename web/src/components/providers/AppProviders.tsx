@@ -157,6 +157,25 @@ export function AppProviders({ children }: { children: ReactNode }) {
     setOnlineUserIds(new Set());
   }, []);
 
+  useEffect(() => {
+    const onAuthUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<AuthResponse>).detail;
+      if (detail?.accessToken && detail?.user) {
+        setAccessToken(detail.accessToken);
+        setUser(detail.user);
+      }
+    };
+    const onAuthExpired = () => {
+      clearSession();
+    };
+    window.addEventListener('mf:auth-updated', onAuthUpdated);
+    window.addEventListener('mf:auth-expired', onAuthExpired);
+    return () => {
+      window.removeEventListener('mf:auth-updated', onAuthUpdated);
+      window.removeEventListener('mf:auth-expired', onAuthExpired);
+    };
+  }, [clearSession]);
+
   const addItem = useCallback(
     (item: CartItem) => {
       setCartItems((prev) => {
