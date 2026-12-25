@@ -6,6 +6,20 @@
 
 ---
 
+## Demo Giriş Hesapları (Canlı & Değerlendirme)
+
+Canlı uygulama üzerinde farklı kullanıcı rollerini doğrudan test etmek için aşağıdaki hazır hesapları kullanabilirsiniz *(not: **Admin** hesabı güvenlik gereği yalnızca izole Admin Portalı üzerinden giriş kabul eder)*:
+
+| Rol | E-posta | Kullanıcı Adı | Şifre | Giriş Adresi |
+| :--- | :--- | :--- | :--- | :--- |
+| **Kullanıcı (`Member`)** | `player@modforge.local` | `player_demo` | `Player123!` | https://mod-forge-donem-odevi.vercel.app/tr/auth/login |
+| **Creator (`ModAuthor`)** | `creator@modforge.local` | `creator_demo` | `Author123!` | https://mod-forge-donem-odevi.vercel.app/tr/auth/login |
+| **Admin (`Admin`)** | `admin@modforge.local` | `modforge_admin` | `Admin123!` | https://mod-forge-donem-odevi.vercel.app/tr/auth/admin-login |
+
+> Ayrıca kendi kullanıcınızı oluşturmak için [Kayıt Ol](https://mod-forge-donem-odevi.vercel.app/tr/auth/register) sayfasını kullanabilir, Creator Studio üzerinden ilk modunuzu yayınlayarak otomatik `ModAuthor` rolü alabilirsiniz.
+
+---
+
 ## Proje Özeti
 
 **ModForge**, Nexus Mods benzeri; çoklu oyun destekli mod keşfi, çoklu sürüm arşivi yönetimi, bağımlılık/çakışma kontrolü, koleksiyon ve load-order dışa aktarımı (`JSON`/`TXT`), `nxm://` mod yöneticisi protokolü, ücretli mod/paket satışı, moderasyon ve **taşınabilir SQLite tabanlı kapsamlı Aktivite & Denetim (Audit) Takibi** sunan tam yığın (Full-Stack) bir yazılım platformudur.
