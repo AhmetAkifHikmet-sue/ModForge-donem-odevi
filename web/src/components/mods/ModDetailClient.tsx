@@ -57,7 +57,7 @@ export function ModDetailClient({
   dict,
 }: ModDetailClientProps) {
   const { user, showToast } = useAppAuth();
-  const { addItem, hasItem, openCart } = useCart();
+  const { addItem, hasItem, openCart, isModOwned } = useCart();
   const { openCheckout } = useCheckout();
 
   const [activeTab, setActiveTab] = useState<'desc' | 'files' | 'deps' | 'screenshots' | 'comments' | 'bugs'>('desc');
@@ -155,6 +155,7 @@ export function ModDetailClient({
     thumbnailUrl: mod.thumbnailUrl,
     authorName: mod.authorName,
   };
+  const isOwnedInLibrary = isModOwned(mod.id);
   const isInCart = hasItem(cartItem.id);
 
   if (mod.isAdultContent && !nsfwAccepted) {
@@ -230,6 +231,10 @@ export function ModDetailClient({
   };
 
   const handleBuyNow = () => {
+    if (isOwnedInLibrary) {
+      showToast(dict.common.inLibrary, 'info');
+      return;
+    }
     if (!user) {
       showToast(isEn ? 'Sign in to purchase mods.' : 'Satın alma için giriş yapmalısınız.', 'warning');
       return;
@@ -437,20 +442,27 @@ export function ModDetailClient({
             )}
 
             {isPaid && (
-              <div className="d-flex flex-column gap-2 mb-1">
-                <button type="button" className="btn mf-btn-accent" onClick={handleBuyNow}>
-                  <i className="bi bi-credit-card me-2" aria-hidden="true" />
-                  {dict.common.buyNow} — {formatPrice(priceCents, locale)}
-                </button>
-                <button
-                  type="button"
-                  className={`btn btn-sm ${isInCart ? 'btn-success' : 'btn-outline-warning'}`}
-                  onClick={() => (isInCart ? openCart() : addItem(cartItem))}
-                >
-                  <i className={`bi ${isInCart ? 'bi-cart-check' : 'bi-cart-plus'} me-1`} aria-hidden="true" />
-                  {isInCart ? dict.common.inCart : dict.common.addToCart}
-                </button>
-              </div>
+              isOwnedInLibrary ? (
+                <Link href={`/${locale}/library`} className="btn btn-success mb-1">
+                  <i className="bi bi-check2-circle me-2" aria-hidden="true" />
+                  {dict.common.inLibrary}
+                </Link>
+              ) : (
+                <div className="d-flex flex-column gap-2 mb-1">
+                  <button type="button" className="btn mf-btn-accent" onClick={handleBuyNow}>
+                    <i className="bi bi-credit-card me-2" aria-hidden="true" />
+                    {dict.common.buyNow} — {formatPrice(priceCents, locale)}
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${isInCart ? 'btn-success' : 'btn-outline-warning'}`}
+                    onClick={() => (isInCart ? openCart() : addItem(cartItem))}
+                  >
+                    <i className={`bi ${isInCart ? 'bi-cart-check' : 'bi-cart-plus'} me-1`} aria-hidden="true" />
+                    {isInCart ? dict.common.inCart : dict.common.addToCart}
+                  </button>
+                </div>
+              )
             )}
 
             {primaryFile && (

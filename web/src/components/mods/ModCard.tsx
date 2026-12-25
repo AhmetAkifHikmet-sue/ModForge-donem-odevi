@@ -121,6 +121,8 @@ export function ModCard({ mod, locale, dict }: ModCardProps) {
                 }}
                 addLabel={`+ ${dict.common.addToCartShort}`}
                 addedLabel={dict.common.inCart}
+                ownedLabel={dict.common.inLibrary}
+                locale={locale}
               />
             )}
           </div>

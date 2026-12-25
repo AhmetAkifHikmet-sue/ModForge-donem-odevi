@@ -8,13 +8,15 @@ import { EmptyState, ErrorAlert, LoadingSkeleton } from '@/components/ui/StateVi
 import { apiFetch, formatPrice } from '@/lib/api/apiClient';
 import { API_ROUTES } from '@/lib/api/constants';
 import type { CartItem, ModPackDto } from '@/lib/api/contracts';
+import { getDictionary } from '@/lib/i18n/dictionaries';
 
 export default function ModPacksPage() {
   const params = useParams<{ locale: string }>();
   const locale = params.locale === 'en' ? 'en' : 'tr';
   const isEn = locale === 'en';
+  const dict = getDictionary(locale);
   const { user, showToast } = useAppAuth();
-  const { addItem, hasItem, openCart } = useCart();
+  const { addItem, hasItem, openCart, isModOwned } = useCart();
   const { openCheckout } = useCheckout();
 
   const [packs, setPacks] = useState<ModPackDto[]>([]);
@@ -90,6 +92,7 @@ export default function ModPacksPage() {
           {packs.map((pack) => {
             const bundleMods = pack.items ?? [];
             const originalPriceCents = bundleMods.reduce((sum, m) => sum + (m.priceCents ?? 0), 0);
+            const isPackOwned = bundleMods.length > 0 && bundleMods.every((m) => isModOwned(m.modId));
             const cartItem = toCartItem(pack);
             const inCart = hasItem(cartItem.id);
             return (
@@ -138,18 +141,27 @@ export default function ModPacksPage() {
                         <span className="badge mf-badge-paid">Bundle</span>
                       </div>
                       <div className="d-flex gap-2">
-                        <button type="button" className="btn mf-btn-accent btn-sm flex-grow-1" onClick={() => handleBuyPack(pack)}>
-                          <i className="bi bi-credit-card me-1" aria-hidden="true" />
-                          {isEn ? 'Buy Bundle' : 'Paketi Satın Al'}
-                        </button>
-                        <button
-                          type="button"
-                          className={`btn btn-sm ${inCart ? 'btn-success' : 'btn-outline-warning'}`}
-                          onClick={() => (inCart ? openCart() : addItem(cartItem))}
-                          aria-label={isEn ? 'Add bundle to cart' : 'Paketi sepete ekle'}
-                        >
-                          <i className={`bi ${inCart ? 'bi-cart-check' : 'bi-cart-plus'}`} aria-hidden="true" />
-                        </button>
+                        {isPackOwned ? (
+                          <Link href={`/${locale}/library`} className="btn btn-success btn-sm flex-grow-1">
+                            <i className="bi bi-check2-circle me-1" aria-hidden="true" />
+                            {dict.common.inLibrary}
+                          </Link>
+                        ) : (
+                          <>
+                            <button type="button" className="btn mf-btn-accent btn-sm flex-grow-1" onClick={() => handleBuyPack(pack)}>
+                              <i className="bi bi-credit-card me-1" aria-hidden="true" />
+                              {isEn ? 'Buy Bundle' : 'Paketi Satın Al'}
+                            </button>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${inCart ? 'btn-success' : 'btn-outline-warning'}`}
+                              onClick={() => (inCart ? openCart() : addItem(cartItem))}
+                              aria-label={isEn ? 'Add bundle to cart' : 'Paketi sepete ekle'}
+                            >
+                              <i className={`bi ${inCart ? 'bi-cart-check' : 'bi-cart-plus'}`} aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

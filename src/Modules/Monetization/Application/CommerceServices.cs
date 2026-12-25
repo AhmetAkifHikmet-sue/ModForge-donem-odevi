@@ -532,6 +532,11 @@ public sealed class CommerceService(
                 }
 
                 var grantMods = pack.Items.Select(pi => pi.ModId).Distinct().ToList();
+                if (grantMods.Count > 0 && grantMods.All(ownedModIds.Contains))
+                {
+                    return Result.Failure<OrderResponse>(Error.Conflict("monetization.already_owned", $"You already own all mods in '{pack.Title}'."));
+                }
+
                 pendingItems.Add((OrderItemType.ModPack, pack.Id, pack.Title, pack.CreatorUserId, pack.PriceCents, grantMods));
             }
             else if (item.ItemType == OrderItemType.SubscriptionPlan)

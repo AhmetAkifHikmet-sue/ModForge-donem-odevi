@@ -22,6 +22,7 @@ import { API_BASE_URL, API_ROUTES, STORAGE_KEYS } from '@/lib/api/constants';
 import type {
   AuthResponse,
   CartItem,
+  LibraryItemDto,
   NotificationItem,
   PagedResponse,
   UserProfile,
@@ -49,6 +50,8 @@ interface CartContextValue {
   items: CartItem[];
   isOpen: boolean;
   subtotalCents: number;
+  ownedModIds: Set<string>;
+  isModOwned: (modId: string) => boolean;
   addItem: (item: CartItem) => void;
   removeItem: (id: string) => void;
   clearCart: () => void;
@@ -93,6 +96,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [ownedModIds, setOwnedModIds] = useState<Set<string>>(() => new Set());
 
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [checkoutItems, setCheckoutItems] = useState<CartItem[]>([]);
@@ -152,6 +156,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     window.localStorage.removeItem(STORAGE_KEYS.user);
     setAccessToken(null);
     setUser(null);
+    setOwnedModIds(new Set());
     setRecentNotifications([]);
     setUnreadNotificationCount(0);
     setOnlineUserIds(new Set());
@@ -178,6 +183,13 @@ export function AppProviders({ children }: { children: ReactNode }) {
 
   const addItem = useCallback(
     (item: CartItem) => {
+      if (item.kind === 'mod' && item.modId && ownedModIds.has(item.modId)) {
+        showToast(
+          locale === 'en' ? `${item.title} is already in your library.` : `${item.title} zaten kütüphanenizde var.`,
+          'info'
+        );
+        return;
+      }
       setCartItems((prev) => {
         if (prev.some((existing) => existing.id === item.id)) {
           return prev;
@@ -191,8 +203,45 @@ export function AppProviders({ children }: { children: ReactNode }) {
         'info'
       );
     },
-    [locale, showToast]
+    [locale, ownedModIds, showToast]
   );
+
+  const isModOwned = useCallback((modId: string) => ownedModIds.has(modId), [ownedModIds]);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setOwnedModIds(new Set());
+      return;
+    }
+
+    const controller = new AbortController();
+    void apiFetch<LibraryItemDto[]>(API_ROUTES.library, {
+      locale,
+      signal: controller.signal,
+    })
+      .then((items) => {
+        const owned = new Set(
+          (Array.isArray(items) ? items : [])
+            .filter((entry) => !entry.isRevoked && Boolean(entry.modId))
+            .map((entry) => entry.modId)
+        );
+        setOwnedModIds(owned);
+        if (owned.size > 0) {
+          setCartItems((prev) => {
+            const filtered = prev.filter((c) => !(c.kind === 'mod' && c.modId && owned.has(c.modId)));
+            if (filtered.length !== prev.length) {
+              saveStoredCart(filtered);
+            }
+            return filtered;
+          });
+        }
+      })
+      .catch(() => {
+        // Keep current state if library request fails or aborts.
+      });
+
+    return () => controller.abort();
+  }, [accessToken, locale, lastOrderVersion]);
 
   const removeItem = useCallback((id: string) => {
     setCartItems((prev) => {
@@ -320,6 +369,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
       items: cartItems,
       isOpen: isCartOpen,
       subtotalCents,
+      ownedModIds,
+      isModOwned,
       addItem,
       removeItem,
       clearCart,
@@ -327,7 +378,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
       openCart: () => setIsCartOpen(true),
       closeCart: () => setIsCartOpen(false),
     }),
-    [cartItems, isCartOpen, subtotalCents, addItem, removeItem, clearCart, hasItem]
+    [cartItems, isCartOpen, subtotalCents, ownedModIds, isModOwned, addItem, removeItem, clearCart, hasItem]
   );
 
   const checkoutValue = useMemo<CheckoutContextValue>(
