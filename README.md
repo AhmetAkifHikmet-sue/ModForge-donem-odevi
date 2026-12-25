@@ -2,7 +2,7 @@
 
 > **Canlı Demo Linki (Frontend):** https://mod-forge-donem-odevi.vercel.app  
 > **Canlı API / Swagger (OpenAPI) Linki:** https://modforge-api.onrender.com/docs *(OpenAPI JSON: https://modforge-api.onrender.com/openapi/v1.json)*  
-> **Demo Video (60–90 sn):** `[YouTube Liste Dışı / Google Drive video linki eklenecek]`
+> **Demo Video (60–90 sn):** https://drive.google.com/file/d/1YNMSy4q9M4kiugMFflDY1WdYeCBUlrqh/view?usp=sharing
 
 ---
 
