@@ -1,0 +1,27 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ModForge.SharedKernel/ModForge.SharedKernel.csproj" />
+    <Project Path="src/ModForge.Platform/ModForge.Platform.csproj" />
+    <Project Path="src/ModForge.Host.Api/ModForge.Host.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Identity/ModForge.Modules.Identity.csproj" />
+    <Project Path="src/Modules/Games/ModForge.Modules.Games.csproj" />
+    <Project Path="src/Modules/Mods/ModForge.Modules.Mods.csproj" />
+    <Project Path="src/Modules/Files/ModForge.Modules.Files.csproj" />
+    <Project Path="src/Modules/Search/ModForge.Modules.Search.csproj" />
+    <Project Path="src/Modules/ModManagerApi/ModForge.Modules.ModManagerApi.csproj" />
+    <Project Path="src/Modules/Moderation/ModForge.Modules.Moderation.csproj" />
+    <Project Path="src/Modules/CreatorStudio/ModForge.Modules.CreatorStudio.csproj" />
+    <Project Path="src/Modules/Notifications/ModForge.Modules.Notifications.csproj" />
+    <Project Path="src/Modules/Community/ModForge.Modules.Community.csproj" />
+    <Project Path="src/Modules/Collections/ModForge.Modules.Collections.csproj" />
+    <Project Path="src/Modules/Forum/ModForge.Modules.Forum.csproj" />
+    <Project Path="src/Modules/Monetization/ModForge.Modules.Monetization.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ModForge.ArchitectureTests/ModForge.ArchitectureTests.csproj" />
+    <Project Path="tests/ModForge.UnitTests/ModForge.UnitTests.csproj" />
+    <Project Path="tests/ModForge.IntegrationTests/ModForge.IntegrationTests.csproj" />
+  </Folder>
+</Solution>
