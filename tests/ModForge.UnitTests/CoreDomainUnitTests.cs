@@ -730,6 +730,21 @@ public sealed class CoreDomainUnitTests
         Assert.Contains("SSL Mode=Require", normalized, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void SplitSqlStatements_Should_Keep_Postgres_Dollar_Quoted_Blocks_Intact()
+    {
+        var pgOptions = new DbContextOptionsBuilder<PlatformDbContext>()
+            .UseNpgsql("Host=localhost;Database=modforge_test")
+            .Options;
+        using var db = new PlatformDbContext(pgOptions);
+        var script = db.Database.GenerateCreateScript();
+
+        var statements = DatabaseProviderExtensions.SplitSqlStatements(script).ToList();
+        Assert.NotEmpty(statements);
+        Assert.DoesNotContain(statements, s => s.Contains("DO $EF$", StringComparison.Ordinal) && !s.Contains("END $EF$;", StringComparison.Ordinal));
+        Assert.Contains(statements, s => s.Contains("activity_audit_logs", StringComparison.Ordinal));
+    }
+
     private sealed class NonSeekableReadStream(byte[] data) : Stream
     {
         private readonly MemoryStream _inner = new(data);

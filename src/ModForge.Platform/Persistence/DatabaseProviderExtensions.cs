@@ -160,13 +160,16 @@ public static class DatabaseProviderExtensions
         return value.All(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_');
     }
 
-    private static IEnumerable<string> SplitSqlStatements(string script)
+    public static IEnumerable<string> SplitSqlStatements(string script)
     {
         var current = new List<string>();
+        var inDollarQuote = false;
+        string? activeDollarTag = null;
+
         foreach (var line in script.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
         {
             var trimmed = line.Trim();
-            if (trimmed == "GO")
+            if (!inDollarQuote && trimmed == "GO")
             {
                 if (current.Count > 0)
                 {
@@ -178,7 +181,38 @@ public static class DatabaseProviderExtensions
             }
 
             current.Add(line);
-            if (trimmed.EndsWith(';'))
+
+            var index = 0;
+            while (index < trimmed.Length)
+            {
+                if (inDollarQuote && activeDollarTag is not null)
+                {
+                    var closeIdx = trimmed.IndexOf(activeDollarTag, index, StringComparison.Ordinal);
+                    if (closeIdx < 0)
+                    {
+                        break;
+                    }
+
+                    var tagLength = activeDollarTag.Length;
+                    inDollarQuote = false;
+                    activeDollarTag = null;
+                    index = closeIdx + tagLength;
+                    continue;
+                }
+
+                var tag = TryReadDollarTag(trimmed, index, out var endIdx);
+                if (tag is not null)
+                {
+                    inDollarQuote = true;
+                    activeDollarTag = tag;
+                    index = endIdx + 1;
+                    continue;
+                }
+
+                index++;
+            }
+
+            if (!inDollarQuote && trimmed.EndsWith(';'))
             {
                 yield return string.Join('\n', current);
                 current.Clear();
@@ -189,6 +223,29 @@ public static class DatabaseProviderExtensions
         {
             yield return string.Join('\n', current);
         }
+    }
+
+    private static string? TryReadDollarTag(string text, int index, out int closingDollarIndex)
+    {
+        closingDollarIndex = -1;
+        if (text[index] != '$')
+        {
+            return null;
+        }
+
+        var end = index + 1;
+        while (end < text.Length && (char.IsAsciiLetterOrDigit(text[end]) || text[end] == '_'))
+        {
+            end++;
+        }
+
+        if (end < text.Length && text[end] == '$')
+        {
+            closingDollarIndex = end;
+            return text[index..(end + 1)];
+        }
+
+        return null;
     }
 
     private static string MakeIdempotent(string statement, bool isPostgreSql)
