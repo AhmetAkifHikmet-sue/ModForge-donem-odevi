@@ -7,6 +7,7 @@ import { ModCommentsTab } from '@/components/mods/ModCommentsTab';
 import { ModDependencyGraph } from '@/components/mods/ModDependencyGraph';
 import { ModScreenshotsTab } from '@/components/mods/ModScreenshotsTab';
 import { useAppAuth, useCart, useCheckout } from '@/components/providers/AppProviders';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { apiFetch, formatBytes, formatCompactNumber, formatPrice } from '@/lib/api/apiClient';
 import { API_BASE_URL, API_ROUTES, STORAGE_KEYS } from '@/lib/api/constants';
 import type {
@@ -356,7 +357,7 @@ export function ModDetailClient({
 
   return (
     <div className="d-flex flex-column gap-4">
-      <section className="mf-hero mf-hero-media p-4">
+      <section className="mf-hero mf-hero-media p-3 p-md-4">
         {mod.thumbnailUrl && isSafeHttpUrl(mod.thumbnailUrl) && (
           <>
             <img src={mod.thumbnailUrl} alt={mod.title} className="mf-media-cover" />
@@ -364,7 +365,7 @@ export function ModDetailClient({
           </>
         )}
         <div className="mf-media-foreground row g-4 align-items-start">
-          <div className="col-12 col-lg-8">
+          <div className="col-12 col-lg-8 min-w-0">
             <div className="d-flex flex-wrap gap-2 mb-2">
               <span className="badge mf-badge-accent">{mod.gameName}</span>
               <span className="badge text-bg-secondary">v{mod.currentVersion}</span>
@@ -407,7 +408,7 @@ export function ModDetailClient({
             </div>
           </div>
 
-          <div className="col-12 col-lg-4 d-flex flex-column gap-2">
+          <div className="col-12 col-lg-4 min-w-0 d-flex flex-column gap-2">
             {requiredDeps.length > 0 && (
               <div className="alert alert-warning py-2 px-3 small mb-1 d-flex flex-column gap-1" role="alert">
                 <div className="fw-bold d-flex align-items-center gap-1">
@@ -562,12 +563,12 @@ export function ModDetailClient({
         </li>
       </ul>
 
-      <section className="mf-surface p-4">
+      <section className="mf-surface p-3 p-md-4">
         {activeTab === 'desc' && (
-          <div className="d-flex flex-column gap-4">
-            <div className="mf-prewrap">{mod.descriptionMarkdown}</div>
+          <div className="d-flex flex-column gap-4 min-w-0">
+            <SafeMarkdown content={mod.descriptionMarkdown} />
 
-            <div className="mf-elevated p-4 d-flex flex-column gap-3">
+            <div className="mf-elevated p-3 p-md-4 d-flex flex-column gap-3">
               <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <h2 className="h5 mb-0 d-flex align-items-center gap-2">
                   <i className="bi bi-wrench-adjustable-circle text-warning" aria-hidden="true" />
@@ -576,19 +577,19 @@ export function ModDetailClient({
                 <span className="badge mf-badge-clean">{installGuide.recommendedManager}</span>
               </div>
 
-              <div className="small mf-muted">
+              <div className="small mf-muted text-break">
                 <strong>{isEn ? 'Target Directory:' : 'Hedef Klasör:'}</strong>{' '}
-                <code>{installGuide.targetFolder}</code>
+                <code className="text-break">{installGuide.targetFolder}</code>
               </div>
 
               <ol className="mb-0 small d-flex flex-column gap-2 ps-3">
                 {guideSteps.map((step, idx) => (
-                  <li key={idx}>{step}</li>
+                  <li key={idx} className="text-break">{step}</li>
                 ))}
               </ol>
 
               {mod.installInstructions && (
-                <div className="border-top pt-2 small mf-muted" style={{ borderColor: 'var(--mf-border)' }}>
+                <div className="border-top pt-2 small mf-muted text-break" style={{ borderColor: 'var(--mf-border)' }}>
                   <strong className="text-body">{isEn ? 'Author Note:' : 'Yazar Notu:'}</strong> {mod.installInstructions}
                 </div>
               )}
@@ -611,12 +612,12 @@ export function ModDetailClient({
                 <code className="small text-break d-block">{verifyCommand}</code>
                 {primaryFile?.sha256Hex && (
                   <div className="small mf-muted mt-2 text-break">
-                    {isEn ? 'Expected SHA-256:' : 'Beklenen SHA-256:'} <code>{primaryFile.sha256Hex}</code>
+                    {isEn ? 'Expected SHA-256:' : 'Beklenen SHA-256:'} <code className="text-break">{primaryFile.sha256Hex}</code>
                   </div>
                 )}
               </div>
 
-              <p className="small mf-muted mb-0">
+              <p className="small mf-muted mb-0 text-break">
                 <i className="bi bi-info-circle me-1" aria-hidden="true" />
                 {guideNote}
               </p>
@@ -625,7 +626,7 @@ export function ModDetailClient({
             {mod.changelogMarkdown && (
               <div className="mf-elevated p-3">
                 <h2 className="h6">Changelog</h2>
-                <div className="small mf-muted mf-prewrap">{mod.changelogMarkdown}</div>
+                <SafeMarkdown content={mod.changelogMarkdown} className="small mf-muted" />
               </div>
             )}
           </div>

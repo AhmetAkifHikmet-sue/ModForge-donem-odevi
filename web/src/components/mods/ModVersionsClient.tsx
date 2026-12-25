@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { ArchivePreviewModal } from '@/components/mods/ArchivePreviewModal';
 import { useAppAuth } from '@/components/providers/AppProviders';
+import { SafeMarkdown } from '@/components/ui/SafeMarkdown';
 import { EmptyState } from '@/components/ui/StateViews';
 import { apiFetch, formatBytes, formatCompactNumber } from '@/lib/api/apiClient';
 import { API_BASE_URL, API_ROUTES } from '@/lib/api/constants';
@@ -316,19 +317,19 @@ export function ModVersionsClient({ mod, locale, dict }: ModVersionsClientProps)
       ) : (
         <div className="mf-timeline-rail d-flex flex-column gap-3 ms-2">
           {filteredFiles.map((file) => (
-            <article key={file.id} className="position-relative mf-surface p-4 d-flex flex-column gap-3">
+            <article key={file.id} className="position-relative mf-surface p-3 p-md-4 d-flex flex-column gap-3">
               <span className="mf-timeline-dot" aria-hidden="true" />
               <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
-                <div>
+                <div className="min-w-0">
                   <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
-                    <h2 className="h5 mb-0">{file.displayName}</h2>
+                    <h2 className="h5 mb-0 text-break">{file.displayName}</h2>
                     <span className="badge mf-badge-accent">v{file.version}</span>
                     {file.isPrimary && <span className="badge text-bg-primary">{isEn ? 'Latest / Primary' : 'Ana Sürüm'}</span>}
                     <span className={`badge ${file.scanStatus === 3 ? 'mf-badge-clean' : file.scanStatus === 4 ? 'text-bg-danger' : 'text-bg-secondary'}`}>
                       {file.scanStatus === 3 ? dict.common.cleanScan : file.scanStatus === 4 ? dict.common.infectedScan : file.scanStatus === 5 ? (isEn ? 'Failed' : 'Başarısız') : dict.common.pendingScan}
                     </span>
                   </div>
-                  <div className="small mf-muted">
+                  <div className="small mf-muted text-break">
                     {file.fileName} • {formatBytes(file.fileSizeBytes)} • {formatCompactNumber(file.downloadCount)} {dict.common.downloads.toLowerCase()} •{' '}
                     {new Date(file.createdAtUtc).toLocaleDateString(isEn ? 'en-US' : 'tr-TR')}
                   </div>
@@ -366,7 +367,7 @@ export function ModVersionsClient({ mod, locale, dict }: ModVersionsClientProps)
               {(file.changelog || file.description) && (
                 <div className="mf-elevated p-3 small">
                   <div className="fw-semibold mb-1">{isEn ? 'Changelog' : 'Değişiklik Notları'}</div>
-                  <div className="mf-prewrap mf-muted">{file.changelog ?? file.description}</div>
+                  <SafeMarkdown content={file.changelog ?? file.description ?? ''} className="mf-muted" />
                 </div>
               )}
 

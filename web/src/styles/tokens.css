@@ -27,22 +27,36 @@
   --mf-accent-soft: rgba(217, 107, 8, 0.12);
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 .mf-canvas {
   background-color: var(--mf-bg-canvas);
   color: var(--mf-text-primary);
   min-height: 100vh;
 }
 
+main {
+  min-width: 0;
+}
+
 .mf-surface {
   background-color: var(--mf-bg-surface);
   border: 1px solid var(--mf-border);
   border-radius: var(--mf-radius-md);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mf-elevated {
   background-color: var(--mf-bg-elevated);
   border: 1px solid var(--mf-border);
   border-radius: var(--mf-radius-md);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .mf-navbar {
@@ -61,6 +75,19 @@
     var(--mf-bg-surface);
   border: 1px solid var(--mf-border);
   border-radius: var(--mf-radius-lg);
+  min-width: 0;
+  max-width: 100%;
+}
+
+code,
+pre {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+pre {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .mf-btn-accent {
@@ -167,6 +194,16 @@
 
 .mf-prewrap {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+.mf-markdown {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .mf-badge-paid {
