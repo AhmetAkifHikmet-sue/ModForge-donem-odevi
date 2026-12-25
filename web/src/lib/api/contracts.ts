@@ -617,9 +617,10 @@ export interface ModAnalytics {
 
 export interface CartItem {
   id: string;
-  kind: 'mod' | 'modpack';
+  kind: 'mod' | 'modpack' | 'plan';
   modId?: string;
   modPackId?: string;
+  planId?: string;
   gameSlug?: string;
   modSlug?: string;
   title: string;
@@ -653,7 +654,7 @@ export interface PromoValidationResponse {
 }
 
 export interface CheckoutItemRequest {
-  itemType: 1 | 2;
+  itemType: 1 | 2 | 3;
   referenceId: string;
 }
 

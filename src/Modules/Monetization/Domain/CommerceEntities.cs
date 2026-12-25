@@ -14,7 +14,8 @@ public enum OrderStatus
 public enum OrderItemType
 {
     Mod = 1,
-    ModPack = 2
+    ModPack = 2,
+    SubscriptionPlan = 3
 }
 
 public enum WalletTransactionType

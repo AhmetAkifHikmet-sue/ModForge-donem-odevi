@@ -480,6 +480,7 @@ public sealed class CommerceService(
         var distinctCart = request.Items.Distinct().ToList();
         var modItemIds = distinctCart.Where(i => i.ItemType == OrderItemType.Mod).Select(i => i.ReferenceId).Distinct().ToArray();
         var packItemIds = distinctCart.Where(i => i.ItemType == OrderItemType.ModPack).Select(i => i.ReferenceId).Distinct().ToArray();
+        var planItemIds = distinctCart.Where(i => i.ItemType == OrderItemType.SubscriptionPlan).Select(i => i.ReferenceId).Distinct().ToArray();
 
         var modsLookup = await modLookup.GetByIdsAsync(modItemIds, cancellationToken);
         var packs = packItemIds.Length == 0
@@ -487,6 +488,11 @@ public sealed class CommerceService(
             : await dbContext.ModPacks.Include(p => p.Items)
                 .Where(p => packItemIds.Contains(p.Id) && p.IsPublished)
                 .ToListAsync(cancellationToken);
+        var plansLookup = planItemIds.Length == 0
+            ? new Dictionary<Guid, SubscriptionPlan>()
+            : await dbContext.Plans.AsNoTracking()
+                .Where(p => planItemIds.Contains(p.Id))
+                .ToDictionaryAsync(p => p.Id, cancellationToken);
 
         var ownedModIds = (await dbContext.UserLibraries.AsNoTracking()
             .Where(l => l.UserId == userId && !l.IsRevoked)
@@ -494,6 +500,7 @@ public sealed class CommerceService(
             .ToListAsync(cancellationToken)).ToHashSet();
 
         var pendingItems = new List<(OrderItemType Type, Guid RefId, string Title, Guid CreatorId, long UnitPriceCents, IReadOnlyList<Guid> GrantModIds)>();
+        var grantedPlanIds = new List<Guid>();
 
         foreach (var item in distinctCart)
         {
@@ -526,6 +533,25 @@ public sealed class CommerceService(
 
                 var grantMods = pack.Items.Select(pi => pi.ModId).Distinct().ToList();
                 pendingItems.Add((OrderItemType.ModPack, pack.Id, pack.Title, pack.CreatorUserId, pack.PriceCents, grantMods));
+            }
+            else if (item.ItemType == OrderItemType.SubscriptionPlan)
+            {
+                if (!plansLookup.TryGetValue(item.ReferenceId, out var plan))
+                {
+                    return Result.Failure<OrderResponse>(Error.NotFound("monetization.plan_not_found", $"Subscription plan {item.ReferenceId} not found."));
+                }
+
+                if (plan.MonthlyPriceCents <= 0)
+                {
+                    return Result.Failure<OrderResponse>(Error.Validation("monetization.plan_is_free", $"Plan '{plan.NameTr}' is free and does not require checkout."));
+                }
+
+                grantedPlanIds.Add(plan.Id);
+                pendingItems.Add((OrderItemType.SubscriptionPlan, plan.Id, $"{plan.NameTr} (1 Ay)", Guid.Empty, plan.MonthlyPriceCents, Array.Empty<Guid>()));
+            }
+            else
+            {
+                return Result.Failure<OrderResponse>(Error.Validation("monetization.invalid_item_type", $"Unsupported order item type '{item.ItemType}'."));
             }
         }
 
@@ -604,7 +630,9 @@ public sealed class CommerceService(
         {
             var entry = pendingItems[i];
             var net = netPrices[i];
-            var (creatorShare, platformFee) = RevenueSplitHelper.Split(net, options.Value.CreatorSharePercent);
+            var (creatorShare, platformFee) = entry.Type == OrderItemType.SubscriptionPlan
+                ? (0L, net)
+                : RevenueSplitHelper.Split(net, options.Value.CreatorSharePercent);
             creatorTotal += creatorShare;
             platformTotal += platformFee;
 
@@ -688,7 +716,33 @@ public sealed class CommerceService(
             }
         }
 
+        if (grantedPlanIds.Count > 0)
+        {
+            var activeSubs = await dbContext.Subscriptions
+                .Where(s => s.UserId == userId && s.IsActive)
+                .ToListAsync(cancellationToken);
+            foreach (var sub in activeSubs)
+            {
+                sub.IsActive = false;
+                sub.EndsAtUtc = now;
+                sub.Touch(now);
+            }
+
+            foreach (var planId in grantedPlanIds.Distinct())
+            {
+                dbContext.Subscriptions.Add(new UserSubscription
+                {
+                    UserId = userId,
+                    PlanId = planId,
+                    StartsAtUtc = now,
+                    EndsAtUtc = now.AddMonths(1),
+                    IsActive = true
+                });
+            }
+        }
+
         var creditsByCreator = order.Items
+            .Where(i => i.CreatorUserId != Guid.Empty && i.CreatorShareCents > 0)
             .GroupBy(i => i.CreatorUserId)
             .Select(g => new { CreatorId = g.Key, ShareCents = g.Sum(x => x.CreatorShareCents) })
             .ToList();
@@ -1033,7 +1087,26 @@ public sealed class CommerceService(
             license.Touch(now);
         }
 
+        var refundedPlanIds = order.Items
+            .Where(i => i.ItemType == OrderItemType.SubscriptionPlan)
+            .Select(i => i.ReferenceId)
+            .Distinct()
+            .ToArray();
+        if (refundedPlanIds.Length > 0)
+        {
+            var activeSubs = await dbContext.Subscriptions
+                .Where(s => s.UserId == order.UserId && s.IsActive && refundedPlanIds.Contains(s.PlanId))
+                .ToListAsync(cancellationToken);
+            foreach (var sub in activeSubs)
+            {
+                sub.IsActive = false;
+                sub.EndsAtUtc = now;
+                sub.Touch(now);
+            }
+        }
+
         var clawbacksByCreator = order.Items
+            .Where(i => i.CreatorUserId != Guid.Empty && i.CreatorShareCents > 0)
             .GroupBy(i => i.CreatorUserId)
             .Select(g => new { CreatorId = g.Key, ClawbackCents = g.Sum(x => x.CreatorShareCents) })
             .ToList();

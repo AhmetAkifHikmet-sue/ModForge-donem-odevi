@@ -16,6 +16,7 @@ interface CheckoutModalProps {
   clearCartOnSuccess?: boolean;
   locale: Locale;
   onClose: () => void;
+  onPaymentSuccess?: () => void;
 }
 
 const TEST_CARDS = [
@@ -31,6 +32,7 @@ export function CheckoutModal({
   clearCartOnSuccess = false,
   locale,
   onClose,
+  onPaymentSuccess,
 }: CheckoutModalProps) {
   const { showToast } = useAppAuth();
   const { clearCart } = useCart();
@@ -149,8 +151,13 @@ export function CheckoutModal({
     try {
       const payload: CheckoutPayRequest = {
         items: items.map((item) => ({
-          itemType: item.kind === 'modpack' ? 2 : 1,
-          referenceId: item.kind === 'modpack' ? (item.modPackId ?? item.id) : (item.modId ?? item.id),
+          itemType: item.kind === 'modpack' ? 2 : item.kind === 'plan' ? 3 : 1,
+          referenceId:
+            item.kind === 'modpack'
+              ? (item.modPackId ?? item.id)
+              : item.kind === 'plan'
+                ? (item.planId ?? item.id)
+                : (item.modId ?? item.id),
         })),
         cardHolder: cardHolderName.trim(),
         cardNumber: rawDigits,
@@ -171,6 +178,7 @@ export function CheckoutModal({
       if (clearCartOnSuccess) {
         clearCart();
       }
+      onPaymentSuccess?.();
       showToast(isEn ? 'Payment completed successfully!' : 'Ödeme başarıyla tamamlandı!', 'success');
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : isEn ? 'Payment failed.' : 'Ödeme işlemi başarısız oldu.');
@@ -223,7 +231,13 @@ export function CheckoutModal({
               <div>
                 <strong className="d-block">{isEn ? 'Order Confirmed!' : 'Siparişiniz Onaylandı!'}</strong>
                 <span className="small">
-                  {isEn ? 'Your items are now available in your Library.' : 'Ürünleriniz Kütüphanem sayfasına eklendi.'}
+                  {items.some((i) => i.kind === 'plan')
+                    ? isEn
+                      ? 'Your subscription plan and any purchased items are now active.'
+                      : 'Üyelik planınız ve varsa diğer ürünleriniz hesabınıza tanımlandı.'
+                    : isEn
+                      ? 'Your items are now available in your Library.'
+                      : 'Ürünleriniz Kütüphanem sayfasına eklendi.'}
                 </span>
               </div>
             </div>

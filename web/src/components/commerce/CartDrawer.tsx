@@ -189,14 +189,23 @@ export function CartDrawer({ locale }: CartDrawerProps) {
                         className="rounded d-flex align-items-center justify-content-center flex-shrink-0"
                         style={{ width: 56, height: 42, backgroundColor: 'var(--mf-bg-canvas)' }}
                       >
-                        <i className={`bi ${item.kind === 'modpack' ? 'bi-boxes' : 'bi-box'} mf-muted`} aria-hidden="true" />
+                        <i
+                          className={`bi ${
+                            item.kind === 'modpack'
+                              ? 'bi-boxes'
+                              : item.kind === 'plan'
+                                ? 'bi-gem text-warning'
+                                : 'bi-box'
+                          } mf-muted`}
+                          aria-hidden="true"
+                        />
                       </div>
                     )}
                     <div className="flex-grow-1 min-w-0">
                       <div className="fw-semibold small text-truncate">{item.title}</div>
                       <div className="d-flex align-items-center gap-2 small">
                         <span className="badge text-bg-secondary" style={{ fontSize: '0.68rem' }}>
-                          {item.kind === 'modpack' ? 'ModPack' : 'Mod'}
+                          {item.kind === 'modpack' ? 'ModPack' : item.kind === 'plan' ? 'Premium' : 'Mod'}
                         </span>
                         <span className="text-warning fw-semibold">{formatPrice(item.priceCents, locale)}</span>
                       </div>

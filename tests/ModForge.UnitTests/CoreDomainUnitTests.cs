@@ -745,6 +745,76 @@ public sealed class CoreDomainUnitTests
         Assert.Contains(statements, s => s.Contains("activity_audit_logs", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task CommerceService_CheckoutPay_SubscriptionPlan_Should_Activate_UserSubscription()
+    {
+        var dbOptions = new DbContextOptionsBuilder<MonetizationDbContext>()
+            .UseSqlite("Data Source=:memory:")
+            .Options;
+        await using var db = new MonetizationDbContext(dbOptions);
+        await db.Database.OpenConnectionAsync();
+        await db.Database.EnsureCreatedAsync();
+
+        var premiumPlan = new SubscriptionPlan
+        {
+            Code = "premium",
+            NameTr = "Premium",
+            NameEn = "Premium",
+            MaxSpeedKbps = 102400,
+            MaxConcurrentDownloads = 10,
+            CanBulkDownloadCollections = true,
+            IsAdFree = true,
+            MonthlyPriceCents = 699
+        };
+        db.Plans.Add(premiumPlan);
+        await db.SaveChangesAsync();
+
+        var userId = Guid.NewGuid();
+        var modLookup = Substitute.For<IModLookupService>();
+        var userDirectory = Substitute.For<IUserDirectoryService>();
+        var paymentGateway = Substitute.For<IPaymentGateway>();
+        paymentGateway.ProviderName.Returns("Demo");
+        paymentGateway.ChargeAsync(Arg.Any<PaymentChargeRequest>(), Arg.Any<CancellationToken>())
+            .Returns(new PaymentChargeResult(true, "PAY-SUB-01", "VISA", "0366", null, null));
+
+        var outbox = Substitute.For<IOutboxWriter>();
+        var emailSender = Substitute.For<IEmailSender>();
+        var clock = Substitute.For<IClock>();
+        var now = new DateTimeOffset(2026, 12, 25, 18, 0, 0, TimeSpan.Zero);
+        clock.UtcNow.Returns(now);
+
+        var commerce = new CommerceService(
+            db,
+            modLookup,
+            userDirectory,
+            paymentGateway,
+            outbox,
+            emailSender,
+            Options.Create(new MonetizationOptions { Currency = "USD", CreatorSharePercent = 80 }),
+            clock);
+
+        var payResult = await commerce.CheckoutPayAsync(
+            userId,
+            new CheckoutPayRequest(
+                [new CheckoutCartItemRequest(OrderItemType.SubscriptionPlan, premiumPlan.Id)],
+                "4532015112830366",
+                "Test User",
+                "12/28",
+                "123"),
+            "idem-plan-1");
+
+        Assert.True(payResult.IsSuccess);
+        Assert.Equal(699, payResult.Value.TotalCents);
+        Assert.Equal(699, payResult.Value.PlatformFeeCents);
+        Assert.Equal(0, payResult.Value.CreatorShareTotalCents);
+
+        var monetization = new MonetizationService(db, modLookup, clock);
+        var quota = await monetization.GetEffectiveQuotaAsync(userId);
+        Assert.Equal("premium", quota.PlanCode);
+        Assert.Equal(10, quota.MaxConcurrentDownloads);
+        Assert.True(quota.CanBulkDownloadCollections);
+    }
+
     private sealed class NonSeekableReadStream(byte[] data) : Stream
     {
         private readonly MemoryStream _inner = new(data);

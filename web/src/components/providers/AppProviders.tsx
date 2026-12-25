@@ -65,6 +65,7 @@ interface CheckoutOptions {
 interface CheckoutContextValue {
   openCheckout: (items: CartItem[], options?: CheckoutOptions) => void;
   closeCheckout: () => void;
+  lastOrderVersion: number;
 }
 
 interface RealtimeContextValue {
@@ -97,6 +98,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const [checkoutItems, setCheckoutItems] = useState<CartItem[]>([]);
   const [checkoutPromo, setCheckoutPromo] = useState('');
   const [clearCartAfterPay, setClearCartAfterPay] = useState(false);
+  const [lastOrderVersion, setLastOrderVersion] = useState(0);
 
   const [hubConnection, setHubConnection] = useState<HubConnection | null>(null);
   const [recentNotifications, setRecentNotifications] = useState<NotificationItem[]>([]);
@@ -310,8 +312,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
   );
 
   const checkoutValue = useMemo<CheckoutContextValue>(
-    () => ({ openCheckout, closeCheckout }),
-    [openCheckout, closeCheckout]
+    () => ({ openCheckout, closeCheckout, lastOrderVersion }),
+    [openCheckout, closeCheckout, lastOrderVersion]
   );
 
   const realtimeValue = useMemo<RealtimeContextValue>(
@@ -347,6 +349,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
               clearCartOnSuccess={clearCartAfterPay}
               locale={locale}
               onClose={closeCheckout}
+              onPaymentSuccess={() => setLastOrderVersion((v) => v + 1)}
             />
             <div
               className="toast-container position-fixed bottom-0 end-0 p-3"

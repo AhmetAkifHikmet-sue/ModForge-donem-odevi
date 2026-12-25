@@ -87,8 +87,11 @@ export function formatCartModlistTxt(items: CartItem[], locale: Locale = 'tr'): 
   ];
 
   items.forEach((item, index) => {
-    const typeLabel = item.kind === 'modpack' ? 'ModPack' : 'Mod';
-    const refPart = item.gameSlug && item.modSlug ? `${item.gameSlug}/${item.modSlug}` : item.modId ?? item.modPackId ?? item.id;
+    const typeLabel = item.kind === 'modpack' ? 'ModPack' : item.kind === 'plan' ? 'Plan' : 'Mod';
+    const refPart =
+      item.gameSlug && item.modSlug
+        ? `${item.gameSlug}/${item.modSlug}`
+        : item.modId ?? item.modPackId ?? item.planId ?? item.id;
     const priceLabel = formatPrice(item.priceCents, locale);
     const authorPart = item.authorName ? ` | ${item.authorName}` : '';
     lines.push(`${index + 1}. [${typeLabel}] ${item.title}${authorPart} (${priceLabel}) - ${refPart}`);

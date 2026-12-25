@@ -82,11 +82,26 @@ Pop-Location
 
 ---
 
+## Ödeme ve Tek Tık Test Kartı Kullanımı
+
+- Ücretli modlar, indirimli Mod Paketleri ve **Premium abonelik planı** (`/tr/plans`) **Sepete Ekle** ile sepete eklenebilir veya **Satın Al** butonuyla doğrudan ödeme penceresine taşınabilir.
+- **Güvenli Ödeme** penceresinde bulunan **Tek tık test kartı (`VISA`, `MASTERCARD`, `TROY`)** butonlarından birine tıklandığında kart üzerindeki isim, Luhn algoritması doğrulamasından geçen geçerli test kart numarası, son kullanma tarihi ve CVV bilgileri form alanlarına otomatik olarak eklenir.
+- Ödeme ekranında örnek kupon kodları (`MOD10`, `HOSGELDIN25`) tek tıkla uygulanabilir ve işlem `Idempotency-Key` korumasıyla tamamlanarak fatura/abonelik durumu hesabınıza işlenir.
+
+---
+
 ## Ekran Görüntüleri (`assets/`)
 
-- Masaüstü (`1440×900`) ve mobil (`390×844`) gerçek uygulama ekran görüntüleri `assets/` klasöründedir:
-  - ![ModForge Masaüstü Görünüm](assets/desktop-screenshot.png)
-  - ![ModForge Mobil Görünüm](assets/mobile-screenshot.png)
+Masaüstü (`1440×900`) ve mobil (`390×844`) gerçek uygulama ekran görüntüleri `assets/` klasöründedir:
+
+| Bölüm | Masaüstü (`1440×900`) | Mobil (`390×844`) |
+| :--- | :--- | :--- |
+| **Ana Sayfa** | ![Ana Sayfa Masaüstü](assets/desktop-screenshot.png) | ![Ana Sayfa Mobil](assets/mobile-screenshot.png) |
+| **Keşfet & Filtreleme** | ![Keşfet Masaüstü](assets/desktop-discover.png) | ![Keşfet Mobil](assets/mobile-discover.png) |
+| **Koleksiyonlar** | ![Koleksiyonlar Masaüstü](assets/desktop-collections.png) | ![Koleksiyonlar Mobil](assets/mobile-collections.png) |
+| **İndirimli Mod Paketleri** | ![Mod Paketleri Masaüstü](assets/desktop-modpacks.png) | ![Mod Paketleri Mobil](assets/mobile-modpacks.png) |
+| **Planlar & Premium Kotalar** | ![Planlar Masaüstü](assets/desktop-plans.png) | ![Planlar Mobil](assets/mobile-plans.png) |
+| **Güvenli Ödeme (Tek Tık Test Kartı)** | ![Ödeme Ekranı Masaüstü](assets/desktop-checkout.png) | ![Ödeme Ekranı Mobil](assets/mobile-checkout.png) |
 
 ---
 
