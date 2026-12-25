@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ModCardCartButton } from '@/components/mods/ModCardCartButton';
+import { ModThumbnailImage } from '@/components/mods/ModThumbnailImage';
 import { formatCompactNumber, formatPrice } from '@/lib/api/apiClient';
 import type { ModSummary, SearchModHit } from '@/lib/api/contracts';
 import type { Dictionary, Locale } from '@/lib/i18n/dictionaries';
@@ -22,11 +23,11 @@ export function ModCard({ mod, locale, dict }: ModCardProps) {
         <div className="mf-mod-thumb p-3 d-flex flex-column justify-content-between">
           {mod.thumbnailUrl && (
             <>
-              <img
+              <ModThumbnailImage
                 src={mod.thumbnailUrl}
+                fallbackSrc={`/images/games/${mod.gameSlug}.jpg`}
                 alt={mod.title}
                 className="mf-media-cover"
-                loading="lazy"
               />
               <div className="mf-media-scrim" aria-hidden="true" />
             </>

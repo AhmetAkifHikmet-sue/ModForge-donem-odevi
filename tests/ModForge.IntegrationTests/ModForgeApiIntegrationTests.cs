@@ -129,7 +129,9 @@ public sealed class ModForgeApiIntegrationTests : IClassFixture<WebApplicationFa
         Assert.Contains(sksePreview.GetProperty("entries").EnumerateArray(),
             e => e.GetProperty("path").GetString() == "meta/manifest.json");
         Assert.Contains(sksePreview.GetProperty("entries").EnumerateArray(),
-            e => e.GetProperty("path").GetString() == "docs/INSTALL.txt");
+            e => e.GetProperty("path").GetString() == "docs/INSTALL.md");
+        Assert.Contains(sksePreview.GetProperty("entries").EnumerateArray(),
+            e => e.GetProperty("path").GetString() == "Data/SKSE/skse.ini");
 
         var skyUiDetail = await client.GetFromJsonAsync<JsonElement>("/api/v1/games/skyrim-se/mods/skyui-se");
         Assert.Contains(skyUiDetail.GetProperty("dependencies").EnumerateArray(),
@@ -201,7 +203,9 @@ public sealed class ModForgeApiIntegrationTests : IClassFixture<WebApplicationFa
         Assert.Equal("zip", previewJson.GetProperty("format").GetString());
         Assert.False(previewJson.GetProperty("isTruncated").GetBoolean());
         Assert.Contains(previewJson.GetProperty("entries").EnumerateArray(),
-            e => e.GetProperty("path").GetString() == "README.txt" && !e.GetProperty("isDirectory").GetBoolean());
+            e => e.GetProperty("path").GetString() == "Data/AuroraWeatherRedux.esp" && !e.GetProperty("isDirectory").GetBoolean());
+        Assert.Contains(previewJson.GetProperty("entries").EnumerateArray(),
+            e => e.GetProperty("path").GetString() == "meta/manifest.json" && !e.GetProperty("isDirectory").GetBoolean());
 
         var seededComments = await client.GetFromJsonAsync<JsonElement>($"/api/v1/mods/{modId}/comments");
         Assert.True(seededComments.GetArrayLength() >= 10);

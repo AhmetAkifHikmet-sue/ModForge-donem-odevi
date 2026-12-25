@@ -98,6 +98,7 @@ public static class DatabaseBootstrapper
         await EnsurePaidPricingAsync(modsDb, cancellationToken);
         await BackfillSeedImagesAsync(gamesDb, modsDb, cancellationToken);
         await BackfillModVersionsAndCommentsAsync(modsDb, communityDb, storage, cancellationToken);
+        await EnsureSeedArchivePackagesRefreshedAsync(modsDb, storage, cancellationToken);
         await SeedCommunityAndCollectionsAsync(
             communityDb,
             sp.GetRequiredService<CollectionsDbContext>(),
@@ -706,7 +707,17 @@ public static class DatabaseBootstrapper
             }
 
             var storageKey = $"seed/{game.Slug}/{s.Slug}.zip";
-            var archiveBytes = CreateSampleZipArchive(s.Title, s.Version);
+            var compatLabel = string.Join(", ", game.Versions.Select(v => v.VersionLabel));
+            var archiveBytes = SeedModArchiveBuilder.BuildArchiveBytes(
+                game.Slug,
+                s.Slug,
+                s.Title,
+                s.Version,
+                author.DisplayName,
+                category.Slug,
+                compatLabel,
+                "İlk kararlı ana mod paketi.",
+                "Arşiv içeriğini oyun kök/Data dizinine çıkarın.");
             await using var ms = new MemoryStream(archiveBytes);
             var stored = await storage.SaveAsync(storageKey, ms, "application/zip", ct);
 
@@ -1014,20 +1025,6 @@ public static class DatabaseBootstrapper
         }
     }
 
-    private static byte[] CreateSampleZipArchive(string title, string version)
-    {
-        using var memory = new MemoryStream();
-        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            var entry = zip.CreateEntry("README.txt");
-            using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
-            writer.WriteLine($"{title} v{version}");
-            writer.WriteLine("Packaged by ModForge demo seed.");
-        }
-
-        return memory.ToArray();
-    }
-
     private static async Task BackfillSeedImagesAsync(
         GamesDbContext gamesDb,
         ModsDbContext modsDb,
@@ -1061,7 +1058,9 @@ public static class DatabaseBootstrapper
         foreach (var mod in mods)
         {
             var expectedThumb = $"/images/mods/{mod.Slug}.jpg";
-            if (string.IsNullOrWhiteSpace(mod.ThumbnailUrl))
+            if (string.IsNullOrWhiteSpace(mod.ThumbnailUrl)
+                || (!mod.ThumbnailUrl.StartsWith("/images/", StringComparison.OrdinalIgnoreCase)
+                    && !mod.ThumbnailUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)))
             {
                 mod.ThumbnailUrl = expectedThumb;
                 updatedMods = true;
@@ -1069,6 +1068,62 @@ public static class DatabaseBootstrapper
         }
 
         if (updatedMods)
+        {
+            await modsDb.SaveChangesAsync(ct);
+        }
+    }
+
+    private static async Task EnsureSeedArchivePackagesRefreshedAsync(
+        ModsDbContext modsDb,
+        IObjectStorageService storage,
+        CancellationToken ct)
+    {
+        const long minAuthenticArchiveBytes = 2000;
+        var mods = await modsDb.Mods
+            .Include(m => m.Files)
+            .Include(m => m.CompatibleVersions)
+            .ToListAsync(ct);
+
+        var updatedFiles = false;
+        foreach (var mod in mods)
+        {
+            var compat = mod.CompatibleVersions.Count > 0
+                ? string.Join(", ", mod.CompatibleVersions.Select(v => v.VersionLabel))
+                : "Latest";
+
+            foreach (var file in mod.Files)
+            {
+                if (!file.StorageKey.StartsWith("seed/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var exists = await storage.ExistsAsync(file.StorageKey, ct);
+                if (exists && file.FileSizeBytes >= minAuthenticArchiveBytes)
+                {
+                    continue;
+                }
+
+                var archiveBytes = SeedModArchiveBuilder.BuildArchiveBytes(
+                    mod.GameSlug,
+                    mod.Slug,
+                    mod.Title,
+                    file.Version,
+                    mod.AuthorNameSnapshot,
+                    file.Category.ToString(),
+                    compat,
+                    file.Changelog ?? "Güncel mod sürümü.",
+                    mod.InstallInstructions ?? "Arşiv içeriğini oyunun mod dizinine çıkarın.");
+
+                await using var ms = new MemoryStream(archiveBytes);
+                var stored = await storage.SaveAsync(file.StorageKey, ms, "application/zip", ct);
+                file.FileSizeBytes = stored.SizeBytes;
+                file.Sha256Hex = stored.Sha256Hex;
+                updatedFiles = true;
+            }
+        }
+
+        if (updatedFiles)
         {
             await modsDb.SaveChangesAsync(ct);
         }
@@ -1121,7 +1176,16 @@ public static class DatabaseBootstrapper
                 }
 
                 var storageKey = $"seed/{mod.GameSlug}/{mod.Slug}-{spec.FileSuffix}.zip";
-                var archiveBytes = CreateSampleZipArchive(mod.Title, spec.Version);
+                var archiveBytes = SeedModArchiveBuilder.BuildArchiveBytes(
+                    mod.GameSlug,
+                    mod.Slug,
+                    mod.Title,
+                    spec.Version,
+                    mod.AuthorNameSnapshot,
+                    spec.Category.ToString(),
+                    "Latest",
+                    spec.Changelog,
+                    mod.InstallInstructions ?? "Arşiv içeriğini oyunun mod dizinine çıkarın.");
                 await using var ms = new MemoryStream(archiveBytes);
                 var stored = await storage.SaveAsync(storageKey, ms, "application/zip", ct);
 

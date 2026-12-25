@@ -1,6 +1,4 @@
-using System.IO.Compression;
 using System.Text;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ModForge.Modules.Community;
 using ModForge.Modules.Games.Domain;
@@ -14,11 +12,6 @@ namespace ModForge.Host.Api.Infrastructure;
 
 public static class RealModsCatalogSeeder
 {
-    private static readonly JsonSerializerOptions ManifestJsonOptions = new()
-    {
-        WriteIndented = true
-    };
-
     public static IReadOnlySet<string> RealModSlugs { get; } = BuildSpecs()
         .Select(s => s.Slug)
         .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -313,71 +306,18 @@ public static class RealModsCatalogSeeder
         }
     }
 
-    private static byte[] CreateReferenceZipArchive(RealModSpec spec, RealVersionSpec version)
-    {
-        using var memory = new MemoryStream();
-        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            var manifest = new
-            {
-                schemaVersion = "1.0",
-                gameSlug = spec.GameSlug,
-                modSlug = spec.Slug,
-                title = spec.Title,
-                authorCredit = spec.AuthorCredit,
-                sourcePlatform = spec.SourcePlatform,
-                officialUrl = spec.OfficialUrl,
-                version = version.Version,
-                category = version.Category.ToString(),
-                gameVersionCompatibility = version.GameVersionCompatibility,
-                packageKind = "metadata-reference-archive",
-                redistributesThirdPartyBinaries = false
-            };
-
-            WriteZipEntry(zip, "meta/manifest.json", JsonSerializer.Serialize(manifest, ManifestJsonOptions));
-            WriteZipEntry(zip, "docs/README.txt", $"""
-                {spec.Title} — v{version.Version}
-                Gelistirici: {spec.AuthorCredit}
-                Oyun: {spec.GameSlug} (Uyumluluk: {version.GameVersionCompatibility})
-                Resmi Kaynak ({spec.SourcePlatform}): {spec.OfficialUrl}
-
-                NOT: Bu arsiv ModForge referans paketidir. Calistirilabilir ucuncu taraf ikili dosyalar
-                telif haklari nedeniyle icerilmez. Resmi surum paketini yukaridaki baglantidan indirin.
-                """);
-            WriteZipEntry(zip, "docs/INSTALL.txt", $"""
-                Kurulum Rehberi — {spec.Title} v{version.Version}
-                --------------------------------------------------
-                {spec.InstallInstructions}
-
-                Hedef Oyun Surumu: {version.GameVersionCompatibility}
-                Resmi Indirme: {spec.OfficialUrl}
-                """);
-            WriteZipEntry(zip, "docs/CHANGELOG.md", $"""
-                # {spec.Title} — Changelog ({version.Version})
-
-                - Uyumlu oyun surumu: {version.GameVersionCompatibility}
-                - Degisiklik ozeti: {version.Changelog}
-                - Kaynak: {spec.OfficialUrl}
-                """);
-            WriteZipEntry(zip, "config/modforge-reference.ini", $"""
-                [ModForgeReference]
-                Game={spec.GameSlug}
-                ModSlug={spec.Slug}
-                Version={version.Version}
-                OfficialUrl={spec.OfficialUrl}
-                CompatibleGameVersion={version.GameVersionCompatibility}
-                """);
-        }
-
-        return memory.ToArray();
-    }
-
-    private static void WriteZipEntry(ZipArchive zip, string path, string content)
-    {
-        var entry = zip.CreateEntry(path);
-        using var writer = new StreamWriter(entry.Open(), Encoding.UTF8);
-        writer.Write(content);
-    }
+    private static byte[] CreateReferenceZipArchive(RealModSpec spec, RealVersionSpec version) =>
+        SeedModArchiveBuilder.BuildArchiveBytes(
+            spec.GameSlug,
+            spec.Slug,
+            spec.Title,
+            version.Version,
+            spec.AuthorCredit,
+            version.Category.ToString(),
+            version.GameVersionCompatibility,
+            version.Changelog,
+            spec.InstallInstructions,
+            spec.OfficialUrl);
 
     private sealed record ReviewSeed(string AuthorName, string Body, int Rating);
 
