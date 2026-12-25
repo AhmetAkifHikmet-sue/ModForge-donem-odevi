@@ -1,7 +1,7 @@
 # ModForge — Oyun Modlama, Sürümleme, Ticaret ve Topluluk Platformu
 
-> **Canlı Demo Linki (Frontend):** `[Canlı Vercel/Netlify URL eklenecek — yerel: http://localhost:3000/tr]`  
-> **Canlı API / Swagger (OpenAPI) Linki:** `[Canlı API URL eklenecek]/docs` *(yerel: http://localhost:5080/docs | OpenAPI JSON: `/openapi/v1.json`)*  
+> **Canlı Demo Linki (Frontend):** https://mod-forge-donem-odevi.vercel.app  
+> **Canlı API / Swagger (OpenAPI) Linki:** https://modforge-api.onrender.com/docs *(OpenAPI JSON: https://modforge-api.onrender.com/openapi/v1.json)*  
 > **Demo Video (60–90 sn):** `[YouTube Liste Dışı / Google Drive video linki eklenecek]`
 
 ---
