@@ -1,0 +1,286 @@
+================================================================================
+MODFORGE — OYUN MOD İNDİRME, KEŞİF, TOPLULUK VE PAZARYERİ PLATFORMU
+TÜM ÖZELLİKLER ÖZET RAPORU
+================================================================================
+Tarih: 23 Aralık 2026
+Kod Adı: ModForge
+Teknoloji Yığını:
+  - Backend : C# 14 / .NET 10 (Modüler Monolit, 13 izole iş modülü, OpenAPI/Scalar,
+              SignalR, Hangfire, Serilog, OpenTelemetry, EF Core 10)
+  - Frontend: Next.js 16.5.3 (App Router, Server/Client Components), TypeScript
+              (strict), Bootstrap 5.3, Bootstrap Icons, Recharts, SignalR Client
+  - Veri/Depolama (Çift Profil):
+      * Standalone (Development): SQLite (WAL) + LocalDisk + DatabaseFallback Arama
+        + StubDevVirusScanner (EICAR & PE/MZ) + LoggingEmailSender + Hangfire.InMemory
+      * Docker / Production: PostgreSQL 17 (modül başına ayrı şema) + Meilisearch
+        + MinIO/S3/R2 + ClamAV + SMTP/Mailpit + Hangfire.PostgreSql
+
+--------------------------------------------------------------------------------
+1. MİMARİ VE KATMAN YAPISI (6 KATMANLI DÖNGÜSÜZ DAG)
+--------------------------------------------------------------------------------
+ModForge.slnx (19 proje — TreatWarningsAsErrors=true, CPM paket yönetimi)
+  L0: src/ModForge.SharedKernel/         -> Result/Result<T>, Error, Entity, PagedRequest/Response,
+                                            ModRoles, ModSchemas, SlugGenerator (Türkçe karakter uyumlu)
+  L1: src/ModForge.Platform/             -> Çift DB sağlayıcı (PostgreSQL/SQLite + EnsureSqliteColumnAsync),
+                                            Outbox dağıtıcı, S3/Local storage, ClamAV/Stub virüs tarama,
+                                            HMAC imzalayıcı, SMTP/Logging e-posta, TR/EN JsonLocalizer,
+                                            Hangfire, IOptions<T> ayar sınıfları
+  L2: Identity, Games
+  L3: Mods
+  L4: Files, Search, Moderation, Notifications, Collections, Monetization
+  L5: ModManagerApi, CreatorStudio, Community, Forum
+  L6: src/ModForge.Host.Api/             -> Composition Root, GlobalExceptionMiddleware, CorrelationIdMiddleware,
+                                            JSON HealthChecks, OpenAPI/Scalar (/docs), SignalR (/hubs/notifications),
+                                            Hangfire (/jobs), DatabaseBootstrapper, Dockerfile
+  Web: web/                              -> Next.js App Router + Bootstrap 5 (TR/EN çift dil)
+  CI : .github/workflows/ci.yml          -> backend (.NET build+test) + frontend (lint+test+build)
+  Test: ModForge.ArchitectureTests (6), ModForge.UnitTests (22), ModForge.IntegrationTests (3),
+        web/tests Vitest (17 test / 4 dosya)
+
+--------------------------------------------------------------------------------
+2. BACKEND İŞ MODÜLLERİ (13 MODÜL)
+--------------------------------------------------------------------------------
+1. Identity (Kimlik, Yetki ve Ayrık Giriş)
+   - ASP.NET Core Identity, E-posta/Şifre kayıt & giriş, JWT + Refresh Token rotasyonu
+   - İki Adımlı Doğrulama (TOTP 2FA kurulum ve doğrulama)
+   - OAuth harici hesap bağlama altyapısı (Google, Discord, Steam)
+   - Mod Yöneticisi için API Key / Personal Access Token (PAT) oluşturma, listeleme, iptal
+   - 5 rol: Guest, Member, ModAuthor, Moderator, Admin
+   - Dual Authentication (Ayrık Giriş):
+       * POST /api/v1/auth/login       -> Admin rolünü ve pasif/silinmiş hesapları 403 ile reddeder
+       * POST /api/v1/admin/auth/login -> Yalnızca Admin; başarı ve yetkisiz denemeleri IP ile AuditLogs'a yazar
+   - Şifre değiştirme (POST /api/v1/users/me/change-password, aktif refresh token'ları iptal eder)
+   - Admin Kullanıcı CRUD (/api/v1/admin/users: listele, oluştur, güncelle, dondur/aktifleştir, soft delete)
+   - Kullanıcı tercihleri: dil (TR/EN), 18+ NSFW görünürlüğü, biyografi, avatar
+
+2. Games (Oyun Kataloğu)
+   - Çoklu oyun desteği (22 popüler oyun tohumlandı):
+     Skyrim SE, Cyberpunk 2077, Baldur's Gate 3, Elden Ring, The Witcher 3,
+     Minecraft, GTA V, Stardew Valley, Bannerlord, RDR2, Fallout 4, Terraria,
+     World of Warcraft, Lethal Company, Valheim, Palworld, Euro Truck Simulator 2,
+     Hogwarts Legacy, Starfield, Monster Hunter: World, Subnautica, Kingdom Come: Deliverance
+   - Oyuna özel dinamik kategoriler (TR/EN), oyun sürüm etiketleri ve etiket tanımları
+   - Soft delete + global query filter + Admin Games CRUD (/api/v1/admin/games)
+   - Güncelleme/silme sonrası Outbox ile Search indeks senkronizasyonu
+
+3. Mods (Mod Kataloğu, Versiyonlama ve Bağımlılıklar)
+   - Tam Nexus modeli: zengin Markdown açıklama, kurulum rehberi, changelog, medya galerisi
+   - Dosya sınıfları: Main, Optional, Update, Old, Miscellaneous
+   - Sert/yumuşak bağımlılıklar (Required/Recommended/Optional), çakışmalar, yeniden dağıtım izinleri
+   - Ücretli mod desteği (IsPaid, PriceCents — SQLite/PostgreSQL güvenli long minor unit)
+   - Ortalama puan ve yorum sayısı (AverageRating, ReviewCount) + isteğe bağlı çeviriler
+   - Soft delete + global query filter + Admin Mods/Files CRUD (/api/v1/admin/mods)
+   - ModSummaryResponse içinde PrimaryAuthorId (mod kartlarından yazar profili & DM kısayolu)
+   - DIP arayüzleri: IModEntitlementChecker ve IModOwnershipLookup (döngüsel bağımlılık yok)
+
+4. Files (Dosya Depolama, Güvenlik ve Arşiv Önizleme)
+   - Parçalı yükleme (chunked upload: init -> chunks -> complete)
+   - S3/MinIO/R2 ve LocalDisk adaptörleri (ContentRootPath tabanlı güvenli yol kontrolü)
+   - SHA-256 hesaplama ve indirme yanıtında X-Content-SHA256 başlığı
+   - Asenkron virüs tarama olay işleyicisi: EICAR imzası + .exe/.bat/.cmd/.scr ve
+     arşiv/.dll dışı ham PE "MZ" ikili dosyaları karantinaya alınır
+   - Süreli HMAC imzalı indirme URL'leri ve tekil/toplam indirme sayımı
+   - Ücretli mod indirme yetki kapısı (401 anonim, 403 satın alma gerekli; sahip/co-author/Admin serbest)
+   - Zip Arşiv İçerik Önizleyici (GET /api/v1/files/{id}/preview):
+       * Sadece central directory metadata okur (açma/decompress yok -> zip-bomb korumalı)
+       * Maksimum 500 kayıt sınırı (IsTruncated), Infected -> 403, .zip dışı/bozuk -> 400
+
+5. Search (Keşif, Arama ve Autocomplete)
+   - Meilisearch + DatabaseFallback (SQLite/PostgreSQL uyumlu)
+   - Outbox ile otomatik indeksleme (yayınlama, güncelleme, silme, oyun değişimi)
+   - Facet filtreler: oyun, kategori, etiket, uyumlu sürüm, 18+ NSFW, ücretsiz/ücretli (isPaid)
+   - Sıralama: trending, popular, endorsed, newest, rating, price_asc, price_desc
+   - Zengin Autocomplete (GET /api/v1/search/autocomplete) — başlık, oyun, kapak, fiyat, PrimaryAuthorId
+   - Rastgele Mod Keşfi (GET /api/v1/search/random?gameSlug=&includeAdult=)
+
+6. ModManagerApi (nxm:// Entegrasyonu)
+   - Sürümlü OpenAPI v1 uçları (/api/v1/manager/v1/*)
+   - X-Api-Key doğrulama ve rate-limit başlıkları (X-RateLimit-Limit/Remaining)
+   - İmzalı tek kullanımlık nxm:// deep link üretimi ve çözümleme
+
+7. Moderation (Moderasyon, DMCA ve Audit)
+   - Şikâyet/rapor kuyruğu, karantina/gizleme, ilk mod için opsiyonel onay akışı
+   - DMCA / telif talebi iş akışı (alındı/incelemede/kaldırıldı/reddedildi)
+   - Kullanıcı uyarı/geçici-kalıcı ban yaptırımları
+   - Değiştirilemez AuditLog (Admin giriş başarı/yetkisiz denemeleri dahil)
+
+8. CreatorStudio (İçerik Üretici Stüdyosu)
+   - Çok adımlı mod ve dosya yükleme sihirbazı, taslak yönetimi
+   - Yardımcı yazar (co-author) daveti ve granüler izinler (düzenle, yükle, bug, istatistik)
+   - Planlı yayınlama ve günlük/aylık toplam-tekil indirme analitiği
+
+9. Notifications (Gerçek Zamanlı Bildirimler & Varlık Takibi)
+   - SignalR /hubs/notifications hub'ı:
+       * Canlı bildirim teslimi (notificationReceived)
+       * Çevrimiçi varlık takibi (InMemoryPresenceTracker, OnlineStatusChanged)
+       * Yazıyor göstergesi (SendTyping -> ReceiveTyping)
+       * Okundu bilgisi (MessagesRead) ve canlı DM teslimi (ReceiveDirectMessage)
+   - E-posta adaptörü (SMTP/Mailpit veya dev LoggingEmailSender), kullanıcı bildirim tercihleri
+   - Takip/İstek Listesi uçları:
+       * POST /api/v1/follows/toggle (Mod / Yazar)
+       * GET  /api/v1/follows/details (oyuncu istek listesi için toplu hydrate)
+       * GET  /api/v1/follows/mods/{modId}/status (takipçi sayısı + durum)
+   - Yaratıcı Oyuncu Hedefleme ve Toplu Bildirim (/api/v1/creator/players, /notify)
+
+10. Community (Mod İçi Topluluk)
+    - İndirme şartlı Endorsement (indirmeden onay engellenir)
+    - 1-5 yıldız puanlama (yalnızca kök yorumlarda), ortalama güncelleme ve
+      5★-1★ Puan Dağılım Histogramı (GET /api/v1/mods/{id}/rating-breakdown)
+    - Doğrulanmış İndirme Rozeti (IsVerifiedDownload — tek toplu sorgu, N+1 yok)
+    - Zincirleme yorum yanıtları (parentCommentId), yorum sabitleme (Pin) ve yazar rozeti
+    - Bug Tracker (Open, Investigating, Fixed, WontFix, Duplicate durum yönetimi + yorumlar)
+    - Kullanıcı Ekran Görüntüleri galerisi (HTTP/HTTPS URL doğrulamalı)
+
+11. Collections (Sürümü Sabitlenmiş Mod Paketleri)
+    - Çoklu mod ve sabitlenmiş dosya sürümü listeleri, zorunlu/opsiyonel bayrakları, revizyonlar
+    - Koleksiyon oluşturma (POST /api/v1/collections) — null/boşluk doğrulamalı
+    - Load Order Manifest dışa aktarımı (GET /api/v1/collections/{slug}/manifest?format=json|txt)
+
+12. Forum & Direct Messaging (Genel Forum & Özel Mesajlaşma)
+    - Forum kategorileri, konular (sabit/kilitli), yanıtlar, kullanıcı rozetleri
+    - Özel Mesajlaşma: konuşmalar, sohbet içi arama (?q=), okundu bilgisi (✓/✓✓),
+      kullanıcı engelleme, virüs taramalı 2 MB ek yükleme (.png/.jpg/.jpeg/.webp/.txt/.log),
+      katılımcı doğrulamalı nosniff ek indirme
+
+13. Monetization (Abonelik, E-Ticaret, İade, Cüzdan ve Bağış)
+    - Free / Premium planlar, indirme hız/eşzamanlılık kotaları
+    - Yazar dış bağış linkleri (Patreon/Ko-fi vb.) ve iç Bağış Puanı (Donation Points) cüzdan/defteri
+    - Ücretli mod pazaryeri & çoklu sepet ödeme akışı:
+        * Idempotency-Key korumalı ödeme (POST /api/v1/checkout/pay)
+        * DemoPaymentGateway (Luhn, MM/YY, CVV, VISA/MASTERCARD/TROY, 0002 ret testi; PAN/CVV saklanmaz)
+        * IyzicoPaymentGateway adaptör iskeleti
+        * Kupon kodları (MOD10 %10, HOSGELDIN25 %25 — atomik MaxUses kontrolü + geri alma)
+        * Sepet uyumluluk kontrolü (çakışma, eksik zorunlu bağımlılık, oyun sürüm uyuşmazlığı)
+        * İndirimli ModPaketleri (/api/v1/modpacks, %0-75 indirim)
+        * Kullanıcı Kütüphanesi (/api/v1/library, IsRevoked lisans kontrolü)
+        * Siparişlerim (/api/v1/orders/mine) ve İndirilebilir Makbuz/Lisans (GET /api/v1/orders/{id}/receipt)
+        * Geliştirici Gelir Cüzdanı (%85/%15 paylaşım, RowVersion optimistic concurrency), çekim talebi ve analitik
+        * Atomik Sipariş İadesi (lisans iptali, %85 negatif bakiye düşümü, AuditLog, Outbox, SignalR, E-posta)
+        * Pending sipariş temizleyici arka plan servisi (30 dk timeout, 5 dk PeriodicTimer)
+        * Admin sipariş/iade, çekim onay-red ve kupon CRUD uçları
+
+--------------------------------------------------------------------------------
+3. FRONTEND SAYFALARI VE OYUNCU UX ÖZELLİKLERİ (web/ — TR & EN)
+--------------------------------------------------------------------------------
+- Tema & Erişilebilirlik: Koyu/açık tema, Bootstrap 5 mobile-first, 4 zorunlu UI durumu
+  (Loading/Empty/Error/Success), sıfır dangerouslySetInnerHTML/innerHTML/any/@ts-ignore.
+- Rotalar (27 sayfa/rota, TR ve EN):
+  * /[locale]                                      -> Hero, Rastgele Mod, Öne Çıkan Oyunlar, Trend Modlar, Son İncelenenler
+  * /[locale]/games & /games/[slug]                -> 12 oyun kataloğu, dinamik kategori/sürüm filtreleri
+  * /[locale]/games/[slug]/mods/[modSlug]          -> Mod detay (NSFW kapısı, zorunlu bağımlılık uyarısı,
+                                                      Takip Et + sayaç, nxm:// & Manuel indirme,
+                                                      Zip İçerik Önizleyici, Görsel Bağımlılık/Çakışma Grafiği,
+                                                      12 oyun dinamik kurulum rehberi + PowerShell Get-FileHash,
+                                                      5★-1★ histogram + Doğrulanmış İndirme rozeti + zincirleme yanıt + Pin,
+                                                      Bug Tracker durum seçici, Ekran Görüntüsü Galerisi + Lightbox)
+  * /[locale]/games/[slug]/mods/[modSlug]/versions -> Sürüm geçmişi, yama filtreleri, SHA-256 kopyalama,
+                                                      Zip İçerik Önizleme ve Sürüm Karşılaştırıcı (A vs B diff)
+  * /[locale]/mods/[modId]                         -> İç ID'den canonical mod URL'sine güvenli SSR yönlendirme
+  * /[locale]/search                               -> Gelişmiş arama, 220ms debounced Autocomplete,
+                                                      isPaid, fiyat/puan sıralama, Rastgele Mod, Son İncelenenler
+  * /[locale]/wishlist                             -> Takip & İstek Listesi (modlar ve yazarlar)
+  * /[locale]/users/[userId]                       -> Herkese açık profil (rozetler, bağış linkleri, Takip Et, DM)
+  * /[locale]/collections & /collections/[slug]    -> Koleksiyon oluşturma (sürükle-bırak load order),
+                                                      interaktif sürükle-bırak yeniden sıralama,
+                                                      load-order.txt / manifest.json / custom-load-order.txt dışa aktarım
+  * /[locale]/modpacks                             -> İndirimli ModPaketleri ve tek tıkla sepete/ödemeye ekleme
+  * /[locale]/library                              -> Satın alınan mod kütüphanesi (aktif/iptal durumu, indirme)
+  * /[locale]/orders                               -> Sipariş geçmişi, Makbuz İndir (.txt) ve Yazdır/PDF modalı
+  * /[locale]/plans                                -> Free/Premium kota karşılaştırması ve Donation Points cüzdanı
+  * /[locale]/forum & /forum/topics/[topicId]      -> Topluluk forumu, kategoriler, sabit konular, yanıtlar
+  * /[locale]/messages                             -> Canlı DM (çevrimiçi nokta, yazıyor..., ✓✓, arama, 2 MB ek önizleme,
+                                                      ?to={userId} ile alıcı ön dolumu)
+  * /[locale]/notifications                        -> Bildirim merkezi + Navbar canlı rozetli bildirim çanı
+  * /[locale]/studio & /studio/messages            -> Yükleme sihirbazı (parçalı + kapak URL + ücretli/ücretsiz),
+                                                      analitik grafiği, %85/%15 cüzdan & çekim, ModPaketi oluşturma,
+                                                      toplu/hedefli oyuncu bildirimi
+  * /[locale]/auth/login, /register, /admin-login  -> Ayrık giriş ve kayıt ekranları; yalnızca
+                                                      Development modunda rol bazlı demo giriş bilgileri
+                                                      (Üye, Mod Yapımcısı, Admin), kopyala ve tek tıkla doldur
+  * /[locale]/profile/settings & /profile/api-keys -> Profil, dil, NSFW, 2FA, şifre değiştirme, PAT/API Key
+  * /[locale]/admin/moderation                     -> 4 KPI kartı + 8 sekmeli tam Admin CRUD paneli
+- Global Araçlar:
+  * Ctrl+K / Cmd+K / '/' Hızlı Arama Komut Paleti (QuickSearchModal)
+  * Sepet Çekmecesi (CartDrawer: canlı uyumluluk kontrolü + modlist.txt dışa aktarımı)
+  * Ödeme Modalı (CheckoutModal: VISA/MASTERCARD/TROY, Luhn, tek tık test kartı, kupon, Idempotency-Key)
+  * Mod kartlarından (ModCard) doğrudan yazar profiline ve ?to= DM ekranına geçiş
+
+--------------------------------------------------------------------------------
+4. GÖZLEMLENEBİLİRLİK, GÜVENLİK VE DEVOPS
+--------------------------------------------------------------------------------
+- CorrelationIdMiddleware (X-Correlation-ID + süre logları + Serilog LogContext)
+- CORS exposed headers: X-Correlation-ID, X-Content-SHA256, Content-Disposition
+- JSON HealthChecks: /health, /health/live, /health/ready (DatabaseHealthCheck + StorageHealthCheck)
+- GlobalExceptionMiddleware (ProblemDetails), Rate Limiter, zero hardcoded secrets
+- URL güvenliği (isSafeHttpUrl — // ve /\ engelli; backend HTTP/HTTPS doğrulaması)
+- Transitive NuGet CVE yamaları (Microsoft.Bcl.Cryptography 10.0.16, Newtonsoft.Json 13.0.4)
+- src/ModForge.Host.Api/Dockerfile (curl healthcheck, non-root appuser)
+- docker-compose.yml & .env.example (PostgreSQL 17, Meilisearch, MinIO, ClamAV, Mailpit)
+- .github/workflows/ci.yml (backend + frontend CI pipeline)
+
+--------------------------------------------------------------------------------
+5. TOHUMLANAN ÖRNEK VE GERÇEK MOD VERİLERİ (Standalone Development)
+--------------------------------------------------------------------------------
+- 22 Oyun ve 78 Mod (24 demo mod + 54 gerçek topluluk modu; tümünde web/public/images/ kapak görseli):
+    * Skyrim SE               : SKSE64 (5 sürüm), SkyUI (3), USSEP (4), Address Library (3)
+    * Cyberpunk 2077          : Cyber Engine Tweaks (4), RED4ext (4), ArchiveXL (3)
+    * Baldur's Gate 3         : BG3 Script Extender (3), ImprovedUI / ImpUI (3)
+    * Elden Ring              : Mod Engine 2 (3), Seamless Co-op (3)
+    * The Witcher 3           : HD Reworked Project NextGen (3), Script Merger (3)
+    * Minecraft               : Fabric API (4), Sodium (4), Iris Shaders (3), Lithium (3)
+    * GTA V                   : Script Hook V (3), Menyoo PC (3)
+    * Stardew Valley          : SMAPI (3), Content Patcher (3)
+    * Bannerlord              : Bannerlord.Harmony (3), Bannerlord.ButterLib (3)
+    * RDR2                    : ScriptHookRDR2 (3), Rampage Trainer (3)
+    * Fallout 4               : F4SE (3), Unofficial Fallout 4 Patch / UFO4P (3)
+    * Terraria                : Calamity Mod (3), Magic Storage (2)
+    * World of Warcraft       : Deadly Boss Mods / DBM (3), Details! Damage Meter (3), WeakAuras (3)
+    * Lethal Company          : BepInExPack (2), MoreCompany (3), LethalLib (3)
+    * Valheim                 : BepInExPack Valheim (3), Jotunn (3), Valheim Plus (2)
+    * Palworld                : RE-UE4SS (3), Map Unlocker (3)
+    * Euro Truck Simulator 2  : ProMods Europe (3), SiSL's Mega Pack (3)
+    * Hogwarts Legacy         : Blueprint Apparate Modloader (3), Ascendio (3)
+    * Starfield               : SFSE (3), StarUI Inventory (3), Starfield Community Patch (3)
+    * Monster Hunter: World   : Stracker's Loader (3), Performance Booster (3), HunterPie (3)
+    * Subnautica              : BepInEx Pack (2), Nautilus (3)
+    * Kingdom Come: Deliverance: Unlimited Saving (3), Bow Dot Reticle (3)
+- Gerçek mod kayıtları telif haklarına saygı gereği resmi kaynak URL'lerini (Nexus Mods,
+  Modrinth, Silverlock, GitHub, smapi.io, dev-c.com, calamitymod.com) ve iç içe klasörlü
+  referans .zip arşivlerini (meta/manifest.json, docs/README.txt, docs/INSTALL.txt,
+  docs/CHANGELOG.md, config/modforge-reference.ini) içerir; 3. taraf ikili dosya yeniden dağıtılmaz.
+- Demo modlarda 6 ayrı indirilebilir .zip sürümü; gerçek modlarda oyuna özgü gerçek sürüm geçmişleri
+- Tüm modlarda 10 olumlu/olumsuz puanlı oyuncu yorumu (1-5★ histogram + doğrulanmış indirme desteği)
+- Gerçek modlar arası bağlantılı bağımlılıklar (ör. SkyUI -> SKSE64, ArchiveXL -> RED4ext,
+  Iris -> Sodium, Content Patcher -> SMAPI, ButterLib -> Harmony, Rampage -> ScriptHookRDR2)
+- 3 ücretli mevcut mod + yeni oyunlardan ücretli/ücretsiz karışım
+- 3 indirimli ModPaketi ve 2 kupon kodu: MOD10 (%10), HOSGELDIN25 (%25)
+- Geliştirme Demo Hesapları (yalnızca appsettings.Development.json & GET /api/v1/auth/dev-demo-accounts):
+    * Üye (Member)             : player@modforge.local  / player_demo   (giriş ekranında gösterilir)
+    * Mod Yapımcısı (ModAuthor): elena@modforge.local   / elena_modder  (giriş ekranında gösterilir)
+    * Yönetici (Admin)         : admin@modforge.local   / admin         (admin giriş portalında gösterilir)
+  Production/Staging ortamında bu uç kapalıdır (404).
+
+--------------------------------------------------------------------------------
+6. DOĞRULAMA VE TEST SONUÇLARI
+--------------------------------------------------------------------------------
+- dotnet build ModForge.slnx -c Debug   : Başarılı (0 Uyarı, 0 Hata — 19 proje)
+- dotnet test ModForge.slnx --no-build  : 31 / 31 Geçti
+    * ModForge.ArchitectureTests        :  6 /  6 Geçti (13 modül DAG kuralları dahil)
+    * ModForge.UnitTests                : 22 / 22 Geçti
+    * ModForge.IntegrationTests         :  3 /  3 Geçti
+- web npm.cmd run lint (tsc --noEmit)   : Başarılı (0 Hata)
+- web npm.cmd run test (vitest run)     : 17 / 17 Geçti (4 test dosyası)
+- web npm.cmd run build (next build)    : Başarılı (tüm rotalar üretildi)
+- Statik güvenlik/rules.md taraması     : 0 ihlal (.Result/.Wait, boş catch, #pragma, @ts-ignore, XSS, any)
+
+--------------------------------------------------------------------------------
+7. ÇALIŞTIRMA KOMUTLARI (Standalone — Docker Olmadan)
+--------------------------------------------------------------------------------
+Backend : dotnet run --project src/ModForge.Host.Api --urls http://localhost:5080
+Frontend: Push-Location web; npm.cmd run start; Pop-Location
+Adresler:
+  - Web (TR/EN)   : http://localhost:3000/tr  |  http://localhost:3000/en
+  - OpenAPI/Scalar: http://localhost:5080/docs
+  - Health JSON   : http://localhost:5080/health
+  - Hangfire UI   : http://localhost:5080/jobs
+================================================================================

@@ -1,0 +1,85 @@
+# ModForge — Oyun Modlama, Sürümleme, Ticaret ve Topluluk Platformu
+
+> **Canlı Demo Linki (Frontend):** `[Canlı Vercel/Netlify URL eklenecek — yerel: http://localhost:3000/tr]`  
+> **Canlı API / Swagger (OpenAPI) Linki:** `[Canlı API URL eklenecek]/docs` *(yerel: http://localhost:5080/docs | OpenAPI JSON: `/openapi/v1.json`)*  
+> **Demo Video (60–90 sn):** `[YouTube Liste Dışı / Google Drive video linki eklenecek]`
+
+---
+
+## Proje Özeti
+
+**ModForge**, Nexus Mods benzeri; çoklu oyun destekli mod keşfi, çoklu sürüm arşivi yönetimi, bağımlılık/çakışma kontrolü, koleksiyon ve load-order dışa aktarımı (`JSON`/`TXT`), `nxm://` mod yöneticisi protokolü, ücretli mod/paket satışı, moderasyon ve **taşınabilir SQLite tabanlı kapsamlı Aktivite & Denetim (Audit) Takibi** sunan tam yığın (Full-Stack) bir yazılım platformudur.
+
+### Temel Özellikler
+- **13 Modüllü Clean / Modüler Monolit Mimari (C# 14 / .NET 10):** `Identity`, `Games`, `Mods`, `Files`, `Search`, `ModManagerApi`, `Moderation`, `CreatorStudio`, `Notifications`, `Community`, `Collections`, `Forum`, `Monetization` + `SharedKernel` & `Platform`.
+- **Taşınabilir SQLite (WAL) & Code-First Migrations:** Tüm 13 modül ve platform çekirdeği için ayrı EF Core Code-First Migration geçmişi (`__EFMigrationsHistory_<modul>`) ve bulut ortamı için PostgreSQL 17 desteği.
+- **Kapsamlı Aktivite ve Denetim Günlüğü (`/api/v1/audit/*`):**
+  - **Oturum Takibi:** Kimin ne zaman oturum açtığı, başarısız/yasaklı giriş denemeleri, kayıt ve IP/tarayıcı bilgisi.
+  - **Alım & İndirme Takibi:** Kimin hangi modu/paketi satın aldığı, promo indirimleri, iadeler ve dosya indirmeleri.
+  - **Değişiklik Takibi:** Oyun, mod, dosya sürümü ve kullanıcı profilleri üzerindeki oluşturma, güncelleme ve silme kayıtları + Admin CSV dışa aktarımı.
+- **Kimlik Doğrulama & Güvenlik:** ASP.NET Core Identity, JWT + Refresh Token, TOTP 2FA, API Anahtarı (`mf_*`), `Admin` / `Moderator` / `ModAuthor` / `Member` rol politikaları, SHA-256 checksum ve EICAR/ClamAV virüs taraması.
+- **Web & Mobil Uyumlu Arayüz (Next.js 16 + TypeScript + Bootstrap 5):** Masaüstü ve mobil öncelikli responsive tasarım, koyu/açık tema, `TR`/`EN` çoklu dil, gerçek zamanlı SignalR bildirimleri ve `Loading`/`Empty`/`Error`/`Success` durumları.
+
+---
+
+## Mimari & Veritabanı Diyagramı
+
+- Çoklu ajan orkestrasyonu ve kurallar: [AGENTS.md](AGENTS.md) · `.antigravity/agents/` · `.antigravity/skills/` · `.antigravity/rules/`
+- Katman mimarisi ve **ER Diyagramı (Mermaid):** [docs/architecture-and-er.md](docs/architecture-and-er.md)
+- Postman API Koleksiyonu: [docs/api-collection.json](docs/api-collection.json)
+- Canlı Yayın Rehberi: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+
+---
+
+## Kullanılan Teknolojiler ve Yapay Zeka Araçları
+- **Backend:** C# 14, .NET 10, ASP.NET Core Minimal API, EF Core 10 (SQLite & PostgreSQL), ASP.NET Core Identity, JWT, SignalR, Hangfire, Serilog, OpenTelemetry, Scalar/OpenAPI, xUnit, NetArchTest, NSubstitute.
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript Strict, Bootstrap 5, Bootstrap Icons, Vitest.
+- **Yapay Zeka Araçları:** Google Antigravity IDE (`/grill-me`, `/plan`, `/goal`, `/swarm`, `/compact` ve özel çoklu ajan orkestrasyonu).
+
+---
+
+## Yerel Kurulum ve Çalıştırma
+
+> Yerel kurulum için tek bir SQLite dosyası (`App_Data/modforge.db`) yeterlidir; Docker zorunlu değildir. Gizli ayarlar için [appsettings.example.json](src/ModForge.Host.Api/appsettings.example.json) ve [.env.example](.env.example) şablonlarını inceleyin.
+
+### 1. Backend API (.NET 10)
+```powershell
+dotnet build ModForge.slnx -c Debug
+dotnet test ModForge.slnx --no-build
+dotnet run --project src/ModForge.Host.Api --urls http://localhost:5080
+```
+- OpenAPI / Scalar Dokümantasyonu: `http://localhost:5080/docs`
+- Sağlık Kontrolü: `http://localhost:5080/health`
+
+### 2. Frontend Web (Next.js 16)
+```powershell
+Push-Location web
+npm.cmd install
+npm.cmd run lint
+npm.cmd run test
+npm.cmd run build
+npm.cmd run dev
+Pop-Location
+```
+- Arayüz: `http://localhost:3000/tr` (İngilizce: `http://localhost:3000/en`)
+- Geliştirme ortamında `/tr/auth/login` ve `/tr/auth/admin-login` sayfalarında tek tıkla doldurulabilir test hesapları mevcuttur.
+
+---
+
+## Ekran Görüntüleri (`assets/`)
+
+- Masaüstü ve mobil görsel özetleri `assets/` klasöründe yer almaktadır:
+  - ![ModForge Masaüstü Görünüm](assets/desktop-preview.svg)
+  - ![ModForge Mobil Görünüm](assets/mobile-preview.svg)
+
+---
+
+## Yapay Zeka Kullanım Beyanı
+
+Bu proje **Google Antigravity IDE** üzerinde tanımlanan `modforge-orkestrator`, `modforge-mimari`, `modforge-backend`, `modforge-arayuz` ve salt okunur `modforge-denetci` çoklu ajan yapısıyla, katman kurallarına bağlı kalınarak geliştirilmiştir. Yapay zeka tarafından üretilen tüm mimari katmanlar, Code-First EF Core migration dosyaları, SQLite aktivite/denetim servisi ve arayüz bileşenleri otomatik mimari/birim/entegrasyon testleri ve üretim derleme kontrolleriyle manuel olarak doğrulanıp düzenlenmiştir.
+
+---
+
+## Lisans
+
+Bu proje [MIT Lisansı](LICENSE) ile lisanslanmıştır.

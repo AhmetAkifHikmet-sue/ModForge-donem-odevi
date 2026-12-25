@@ -1,0 +1,135 @@
+{
+  "info": {
+    "name": "ModForge API Collection (v1)",
+    "_postman_id": "a6d1f77a-2b5c-414b-a450-100000000001",
+    "description": "ModForge RESTful API Postman Koleksiyonu — Identity, Games, Mods, Files, Collections, Commerce & SQLite Audit Logs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5080" },
+    { "key": "accessToken", "value": "" },
+    { "key": "adminToken", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health & Docs",
+      "item": [
+        {
+          "name": "Health Ready",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health/ready" }
+        },
+        {
+          "name": "OpenAPI JSON",
+          "request": { "method": "GET", "url": "{{baseUrl}}/openapi/v1.json" }
+        }
+      ]
+    },
+    {
+      "name": "Identity & Auth",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userName\": \"new_player\",\n  \"email\": \"new_player@modforge.local\",\n  \"password\": \"Player123!\",\n  \"displayName\": \"New Player\",\n  \"preferredLanguage\": \"tr\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register"
+          }
+        },
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUserName\": \"player@modforge.local\",\n  \"password\": \"Player123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          }
+        },
+        {
+          "name": "Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"emailOrUserName\": \"admin@modforge.local\",\n  \"password\": \"Admin123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/v1/admin/auth/login"
+          }
+        },
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/users/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalog (Games, Mods, Collections)",
+      "item": [
+        {
+          "name": "List Games",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/games?page=1&pageSize=24" }
+        },
+        {
+          "name": "Get Mod Detail (Skyrim SKSE64)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/games/skyrim-se/mods/skse64" }
+        },
+        {
+          "name": "Search Mods",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/search/mods?q=cyberpunk&page=1&pageSize=12" }
+        },
+        {
+          "name": "Export Collection Load Order (TXT)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/v1/collections/skyrim-essentials-2026/manifest?format=txt" }
+        }
+      ]
+    },
+    {
+      "name": "Audit & Activity Logs (SQLite)",
+      "item": [
+        {
+          "name": "My Activity (Logins, Purchases, Changes)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/api/v1/audit/my-activity?page=1&pageSize=30"
+          }
+        },
+        {
+          "name": "Admin All Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/audit/logs?page=1&pageSize=50"
+          }
+        },
+        {
+          "name": "Admin Audit Summary KPI",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/audit/summary"
+          }
+        },
+        {
+          "name": "Admin Export Audit CSV",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/api/v1/audit/export/csv"
+          }
+        }
+      ]
+    }
+  ]
+}
