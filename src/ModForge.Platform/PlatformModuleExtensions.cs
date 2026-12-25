@@ -94,7 +94,11 @@ public static class PlatformModuleExtensions
 
             if (string.Equals(dbOptions.Provider, DatabaseOptions.PostgreSqlProvider, StringComparison.OrdinalIgnoreCase))
             {
-                config.UsePostgreSqlStorage(c => c.UseNpgsqlConnection(dbOptions.ConnectionString));
+                var rawPg = string.IsNullOrWhiteSpace(dbOptions.ConnectionString)
+                    ? Environment.GetEnvironmentVariable("DATABASE_URL") ?? string.Empty
+                    : dbOptions.ConnectionString;
+                config.UsePostgreSqlStorage(c => c.UseNpgsqlConnection(
+                    DatabaseProviderExtensions.NormalizePostgreSqlConnectionString(rawPg)));
             }
             else
             {

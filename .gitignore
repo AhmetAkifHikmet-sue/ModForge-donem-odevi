@@ -28,3 +28,6 @@ src/ModForge.Host.Api/appsettings.Development.json
 # IDE
 .vs/
 .idea/
+.neon
+node_modules/
+.env.local

@@ -718,6 +718,18 @@ public sealed class CoreDomainUnitTests
         Assert.Contains("mod.updated", csv, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void NormalizePostgreSqlConnectionString_Should_Convert_Neon_Uri_To_Npgsql()
+    {
+        var uri = "postgresql://neondb_owner:p%40ssword123@ep-cool-dust.us-west-2.aws.neon.tech/neondb?sslmode=require";
+        var normalized = DatabaseProviderExtensions.NormalizePostgreSqlConnectionString(uri);
+        Assert.Contains("Host=ep-cool-dust.us-west-2.aws.neon.tech", normalized, StringComparison.Ordinal);
+        Assert.Contains("Database=neondb", normalized, StringComparison.Ordinal);
+        Assert.Contains("Username=neondb_owner", normalized, StringComparison.Ordinal);
+        Assert.Contains("Password=p@ssword123", normalized, StringComparison.Ordinal);
+        Assert.Contains("SSL Mode=Require", normalized, StringComparison.Ordinal);
+    }
+
     private sealed class NonSeekableReadStream(byte[] data) : Stream
     {
         private readonly MemoryStream _inner = new(data);

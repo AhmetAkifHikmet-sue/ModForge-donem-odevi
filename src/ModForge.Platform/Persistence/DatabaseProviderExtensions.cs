@@ -18,8 +18,12 @@ public static class DatabaseProviderExtensions
 
         if (string.Equals(databaseOptions.Provider, DatabaseOptions.PostgreSqlProvider, StringComparison.OrdinalIgnoreCase))
         {
+            var rawConn = string.IsNullOrWhiteSpace(databaseOptions.ConnectionString)
+                ? Environment.GetEnvironmentVariable("DATABASE_URL") ?? string.Empty
+                : databaseOptions.ConnectionString;
+            var normalized = NormalizePostgreSqlConnectionString(rawConn);
             return optionsBuilder.UseNpgsql(
-                databaseOptions.ConnectionString,
+                normalized,
                 npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", schema));
         }
 
@@ -261,6 +265,40 @@ public static class DatabaseProviderExtensions
                 }
             }
         }
+    }
+
+    public static string NormalizePostgreSqlConnectionString(string connectionString)
+    {
+        if (string.IsNullOrWhiteSpace(connectionString))
+        {
+            return connectionString;
+        }
+
+        var trimmed = connectionString.Trim();
+        if (!trimmed.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+            && !trimmed.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        {
+            return trimmed;
+        }
+
+        var uri = new Uri(trimmed);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var username = userInfo.Length > 0 ? Uri.UnescapeDataString(userInfo[0]) : string.Empty;
+        var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
+        var database = uri.AbsolutePath.TrimStart('/');
+        var port = uri.Port > 0 ? uri.Port : 5432;
+
+        var builder = new Npgsql.NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = port,
+            Database = string.IsNullOrWhiteSpace(database) ? "neondb" : database,
+            Username = username,
+            Password = password,
+            SslMode = Npgsql.SslMode.Require
+        };
+
+        return builder.ConnectionString;
     }
 
     private static void EnsureSqliteDirectoryExists(string connectionString)
