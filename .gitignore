@@ -17,6 +17,7 @@ web/.next/
 web/out/
 web/coverage/
 web/.env.local
+*.tsbuildinfo
 
 # Env / Secrets
 .env
