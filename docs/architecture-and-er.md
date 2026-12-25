@@ -14,6 +14,10 @@ Her modül kendi `DbContext`'ine, Code-First Migration geçmişine (`__EFMigrati
 
 ## 2. Veritabanı İlişki (ER) Diyagramı
 
+### Görsel ER Diyagramı
+![ModForge Veritabanı ER Diyagramı](er-diagram.png)
+
+### Mermaid Şeması
 ```mermaid
 erDiagram
     APPLICATION_USER ||--o{ MOD : "yayinlar"

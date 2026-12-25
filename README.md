@@ -39,7 +39,7 @@ Canlı uygulama üzerinde farklı kullanıcı rollerini doğrudan test etmek iç
 ## Mimari & Veritabanı Diyagramı
 
 - Çoklu ajan orkestrasyonu ve kurallar: [AGENTS.md](AGENTS.md) · `.antigravity/agents/` · `.antigravity/skills/` · `.antigravity/rules/`
-- Katman mimarisi ve **ER Diyagramı (Mermaid):** [docs/architecture-and-er.md](docs/architecture-and-er.md)
+- Katman mimarisi ve **ER Diyagramı (Görsel + Mermaid):** [docs/er-diagram.png](docs/er-diagram.png) · [docs/architecture-and-er.md](docs/architecture-and-er.md)
 - Postman API Koleksiyonu: [docs/api-collection.json](docs/api-collection.json)
 - Canlı Yayın Rehberi: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
 
