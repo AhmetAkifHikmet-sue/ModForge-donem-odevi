@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: modforge-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./src/ModForge.Host.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/live
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ASPNETCORE_URLS
+        value: http://+:8080
+      - key: Database__Provider
+        value: Sqlite
+      - key: Database__ConnectionString
+        value: Data Source=/app/App_Data/modforge.db
+      - key: Database__AutoCreateSchema
+        value: "true"
+      - key: Database__SeedDemoData
+        value: "true"
+      - key: Storage__Provider
+        value: Local
+      - key: Storage__LocalBasePath
+        value: /app/App_Data/storage
+      - key: Search__Provider
+        value: DatabaseFallback
+      - key: VirusScan__Provider
+        value: Stub
+      - key: Smtp__Provider
+        value: Logging
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: Security__HmacSigningKey
+        generateValue: true
+      - key: Cors__AllowedOrigins__0
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false
