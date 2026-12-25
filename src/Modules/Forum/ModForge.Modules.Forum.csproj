@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ModForge.Modules.Forum</RootNamespace>
+    <AssemblyName>ModForge.Modules.Forum</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\ModForge.SharedKernel\ModForge.SharedKernel.csproj" />
+    <ProjectReference Include="..\..\ModForge.Platform\ModForge.Platform.csproj" />
+    <ProjectReference Include="..\Identity\ModForge.Modules.Identity.csproj" />
+    <ProjectReference Include="..\Notifications\ModForge.Modules.Notifications.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ModForge.SharedKernel</RootNamespace>
+    <AssemblyName>ModForge.SharedKernel</AssemblyName>
+  </PropertyGroup>
+</Project>
