@@ -16,12 +16,11 @@ ENV ASPNETCORE_ENVIRONMENT=Production
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* \
-    && adduser --disabled-password --gecos "" appuser \
     && mkdir -p /app/App_Data/storage \
-    && chown -R appuser:appuser /app
+    && chown -R 1654:1654 /app
 
-USER appuser
-COPY --from=build /app/publish .
+COPY --from=build --chown=1654:1654 /app/publish .
+USER 1654
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
